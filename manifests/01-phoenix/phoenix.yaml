@@ -1,0 +1,118 @@
+# -----------------------------------------------------------------------------
+# Arize Phoenix — self-hosted OpenInference-native trace backend + eval engine.
+# Selected in WS1 as the online-evaluation hero for this episode.
+#
+# Ports:
+#   6006 -> web UI *and* OTLP/HTTP trace collector at /v1/traces (PHOENIX_PORT)
+#   4317 -> OTLP/gRPC trace ingest (PHOENIX_GRPC_PORT)
+#
+# Persistence: SQLite under PHOENIX_WORKING_DIR (demo). For production set
+# PHOENIX_SQL_DATABASE_URL to a PostgreSQL DSN instead of the PVC below.
+# -----------------------------------------------------------------------------
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: phoenix-data
+  namespace: agent-evals
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: local-path
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: phoenix
+  namespace: agent-evals
+  labels:
+    app.kubernetes.io/name: phoenix
+    app.kubernetes.io/part-of: agent-evals
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate          # single RWO volume — never two pods at once
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: phoenix
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: phoenix
+        app.kubernetes.io/part-of: agent-evals
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: phoenix
+          image: arizephoenix/phoenix:version-20.19.0-nonroot
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: PHOENIX_WORKING_DIR
+              value: /mnt/data
+            - name: PHOENIX_PORT
+              value: "6006"
+            - name: PHOENIX_GRPC_PORT
+              value: "4317"
+          ports:
+            - name: http
+              containerPort: 6006
+            - name: grpc
+              containerPort: 4317
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 6006
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 6006
+            initialDelaySeconds: 30
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: data
+              mountPath: /mnt/data
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: phoenix-data
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: phoenix
+  namespace: agent-evals
+  labels:
+    app.kubernetes.io/name: phoenix
+    app.kubernetes.io/part-of: agent-evals
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: phoenix
+  ports:
+    - name: http          # UI + OTLP/HTTP (/v1/traces)
+      port: 6006
+      targetPort: 6006
+    - name: grpc          # OTLP/gRPC
+      port: 4317
+      targetPort: 4317

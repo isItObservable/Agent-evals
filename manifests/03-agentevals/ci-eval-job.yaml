@@ -1,0 +1,57 @@
+# -----------------------------------------------------------------------------
+# Offline / CI evaluation gate — the PRIMARY agentevals pattern.
+#
+# Scores a *recorded* crew trace against a golden eval set with NO agent re-run
+# and NO token burn. The pod exits non-zero if the trajectory / response score
+# falls below threshold, so it can gate a pipeline.
+#
+# Supply the trace + eval set by mounting a ConfigMap (demo) or pulling an
+# artifact. Here we mount both from a ConfigMap built from eval-sets/.
+#
+#   kubectl -n agent-evals create configmap bmad-eval-fixtures \
+#     --from-file=eval-sets/bmad-status-page.eval-set.json \
+#     --from-file=traces/bmad-status-page.trace.json
+#   kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
+# -----------------------------------------------------------------------------
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agentevals-ci-gate
+  namespace: agent-evals
+  labels:
+    app.kubernetes.io/part-of: agent-evals
+spec:
+  backoffLimit: 0           # a failed eval is a real signal — do not silently retry
+  ttlSecondsAfterFinished: 3600
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agentevals-ci
+    spec:
+      restartPolicy: Never
+      securityContext:
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: agentevals
+          image: ghcr.io/agentevals-dev/agentevals:0.9.12
+          command: ["agentevals", "run"]
+          args:
+            - /fixtures/bmad-status-page.trace.json
+            - --eval-set
+            - /fixtures/bmad-status-page.eval-set.json
+            - -m
+            - tool_trajectory_avg_score
+            - -m
+            - response_match_score
+            - --output
+            - json
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: ["ALL"] }
+          volumeMounts:
+            - name: fixtures
+              mountPath: /fixtures
+      volumes:
+        - name: fixtures
+          configMap:
+            name: bmad-eval-fixtures

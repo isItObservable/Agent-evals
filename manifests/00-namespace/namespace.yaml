@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agent-evals
+  labels:
+    app.kubernetes.io/part-of: agent-evals
+    # Phoenix runs as a non-root image; baseline PSA is sufficient.
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted

@@ -1,0 +1,143 @@
+# -----------------------------------------------------------------------------
+# OpenTelemetry Collector (gateway) — gathers LOGS, TRACES, METRICS from the
+# agent crews and FANS OUT traces to three backends:
+#
+#     crews ──► this collector ──┬─► Dynatrace OTLP  (Grail: system health)
+#                                ├─► Arize Phoenix   (online evals)
+#                                └─► agentevals      (live sessions / CI source)
+#
+# Managed by the OpenTelemetry Operator (kind: OpenTelemetryCollector). Install
+# the operator first (see docs/01-cluster-prereqs.md).
+#
+# KEY DESIGN POINTS
+# 1. Phoenix is a TERMINAL OTLP backend, not a relay — you cannot chain
+#    Phoenix -> Dynatrace. Fan out HERE, at the collector, with N exporters.
+# 2. transform/genai-normalize maps OpenInference attributes
+#    (llm.token_count.*, llm.model_name, traceloop.*) onto the gen_ai.*
+#    semantic conventions so Goose + CrewAI spans look uniform downstream.
+# 3. REDACTION CAVEAT: the redaction processors below strip message bodies
+#    (input / user_message / trace_input). That protects PII in Grail, but the
+#    content-based eval judges in Phoenix / agentevals need message content.
+#    If you want LLM-as-judge evals, send a SEPARATE, un-redacted pipeline
+#    branch to the eval backends (see the commented traces/evals pipeline), or
+#    rely on structural metrics (tool-trajectory) that don't need bodies.
+# -----------------------------------------------------------------------------
+apiVersion: opentelemetry.io/v1beta1
+kind: OpenTelemetryCollector
+metadata:
+  name: otel-gateway
+  namespace: observability
+spec:
+  mode: deployment
+  image: otel/opentelemetry-collector-k8s:0.156.0
+  # DT_OTLP_AUTH holds "Api-Token dt0c01.XXXX..." — provide via a Secret /
+  # env. Never commit the real token.
+  env:
+    - name: DT_OTLP_AUTH
+      valueFrom:
+        secretKeyRef:
+          name: dynatrace-otlp
+          key: authorization
+  config:
+    receivers:
+      otlp:
+        protocols:
+          grpc: { endpoint: 0.0.0.0:4317 }
+          http: { endpoint: 0.0.0.0:4318 }
+
+    processors:
+      memory_limiter:
+        check_interval: 1s
+        limit_percentage: 80
+        spike_limit_percentage: 25
+      batch:
+        send_batch_size: 8192
+        send_batch_max_size: 16384
+        timeout: 5s
+      k8sattributes:
+        auth_type: serviceAccount
+        passthrough: false
+        extract:
+          metadata:
+            - k8s.namespace.name
+            - k8s.pod.name
+            - k8s.pod.uid
+            - k8s.deployment.name
+            - k8s.node.name
+        pod_association:
+          - sources: [{ from: resource_attribute, name: k8s.pod.ip }]
+          - sources: [{ from: connection }]
+      resource:
+        attributes:
+          - { action: upsert, key: service.namespace, value: agent-evals-demo }
+          - { action: upsert, key: deployment.environment, value: demo }
+      cumulativetodelta: {}
+      # Normalize OpenInference -> gen_ai.* so Goose & CrewAI spans are uniform.
+      transform/genai-normalize:
+        error_mode: ignore
+        trace_statements:
+          - context: span
+            statements:
+              - set(attributes["gen_ai.usage.input_tokens"], attributes["llm.token_count.prompt"]) where attributes["gen_ai.usage.input_tokens"] == nil and attributes["llm.token_count.prompt"] != nil
+              - set(attributes["gen_ai.usage.output_tokens"], attributes["llm.token_count.completion"]) where attributes["gen_ai.usage.output_tokens"] == nil and attributes["llm.token_count.completion"] != nil
+              - set(attributes["gen_ai.request.model"], attributes["llm.model_name"]) where attributes["gen_ai.request.model"] == nil and attributes["llm.model_name"] != nil
+              - set(attributes["gen_ai.agent.name"], attributes["traceloop.entity.name"]) where attributes["gen_ai.agent.name"] == nil and attributes["traceloop.span.kind"] == "agent"
+              - set(attributes["gen_ai.operation.name"], "execute_tool") where attributes["gen_ai.operation.name"] == nil and attributes["traceloop.span.kind"] == "tool"
+              - set(attributes["gen_ai.tool.name"], attributes["traceloop.entity.name"]) where attributes["gen_ai.tool.name"] == nil and attributes["traceloop.span.kind"] == "tool"
+      # Strip secrets + message bodies before anything leaves the collector.
+      redaction:
+        allow_all_keys: true
+        blocked_values:
+          - "(?i)bearer\\s+[a-z0-9._~+/-]+=*"
+          - "sk-[A-Za-z0-9]{16,}"
+          - "eyJ[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+"
+        summary: debug
+      transform/redaction:
+        error_mode: ignore
+        trace_statements:
+          - context: span
+            statements:
+              - delete_matching_keys(attributes, "(?i).*(token(?:[^s]|$)|secret|password|authorization|api[-_]?key|credential).*")
+              - delete_key(attributes, "user_message")
+              - delete_key(attributes, "trace_input")
+              - delete_key(attributes, "input")
+
+    exporters:
+      debug: { verbosity: detailed }
+      # --- system health -> Grail ---
+      otlphttp/vendor:
+        endpoint: https://YOUR_TENANT.live.dynatrace.com/api/v2/otlp
+        headers: { Authorization: "${env:DT_OTLP_AUTH}" }
+        tls: { insecure: false }
+      # --- online evals -> Phoenix (OTLP/gRPC) ---
+      otlp/phoenix:
+        endpoint: phoenix.agent-evals.svc.cluster.local:4317
+        tls: { insecure: true }
+      # --- live sessions / CI source -> agentevals (OTLP/gRPC) ---
+      otlp/agentevals:
+        endpoint: agentevals.agent-evals.svc.cluster.local:4317
+        tls: { insecure: true }
+
+    service:
+      pipelines:
+        logs:
+          receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, resource, redaction, transform/redaction, batch]
+          exporters: [otlphttp/vendor]
+        metrics:
+          receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, resource, cumulativetodelta, batch]
+          exporters: [otlphttp/vendor]
+        # Traces fan out to all three backends. Dynatrace gets redacted spans;
+        # Phoenix + agentevals get the same redacted spans (structural/trajectory
+        # evals). For content-based LLM-judge evals, add a parallel un-redacted
+        # branch that exports ONLY to the eval backends (never to Grail):
+        #
+        #   traces/evals:
+        #     receivers: [otlp]
+        #     processors: [memory_limiter, k8sattributes, resource, transform/genai-normalize, batch]
+        #     exporters: [otlp/phoenix, otlp/agentevals]
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, k8sattributes, resource, transform/genai-normalize, redaction, transform/redaction, batch]
+          exporters: [otlphttp/vendor, otlp/phoenix, otlp/agentevals, debug]
