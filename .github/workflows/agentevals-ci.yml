@@ -1,0 +1,44 @@
+name: agentevals-ci-gate
+
+# Offline evaluation gate. Scores a recorded crew trace against the golden eval
+# set with no agent re-run / no token burn, and FAILS the build if decision
+# quality regresses. Wire this into your crew repo's PR checks.
+
+on:
+  pull_request:
+    paths:
+      - "eval-sets/**"
+      - "traces/**"
+      - ".github/workflows/agentevals-ci.yml"
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install agentevals CLI
+        run: pip install "agentevals-cli==0.9.12"
+
+      - name: Score recorded trace against golden eval set
+        run: |
+          # The trace is a recorded OTLP/Jaeger JSON export of a crew run.
+          # Commit a representative one under traces/ (or download it as an
+          # artifact from the crew's integration test).
+          agentevals run traces/bmad-status-page.trace.json \
+            --eval-set eval-sets/bmad-status-page.eval-set.json \
+            -m tool_trajectory_avg_score \
+            -m response_match_score \
+            --output json | tee eval-result.json
+
+      - name: Upload eval result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agentevals-result
+          path: eval-result.json

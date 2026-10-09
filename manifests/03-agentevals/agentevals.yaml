@@ -1,0 +1,82 @@
+# -----------------------------------------------------------------------------
+# agentevals (agentevals-dev / aevals.ai) — OTel-native trace-scoring tool.
+# Selected in WS1 as the offline / CI-gate hero. The container's default command
+# is `agentevals serve`, which ALSO runs a live OTLP receiver, so we can fan the
+# crews' traces here for on-demand scoring in the UI in addition to CI runs.
+#
+# Ports:
+#   8001 -> Web UI + REST API (/docs, /redoc)
+#   4318 -> OTLP/HTTP live receiver
+#   4317 -> OTLP/gRPC live receiver
+#   8080 -> MCP server (eval tools to MCP clients)
+#
+# Offline / CI use (the primary pattern) does not need this Deployment — it runs
+# `agentevals run <trace.json> --eval-set <eval_set.json>` as a Job / in CI.
+# See manifests/03-agentevals/ci-eval-job.yaml and eval-sets/.
+# -----------------------------------------------------------------------------
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agentevals
+  namespace: agent-evals
+  labels:
+    app.kubernetes.io/name: agentevals
+    app.kubernetes.io/part-of: agent-evals
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agentevals
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agentevals
+        app.kubernetes.io/part-of: agent-evals
+    spec:
+      # The image ships a built-in non-root user ("app"). We do NOT set
+      # runAsNonRoot:true at pod level because the image's user is non-numeric,
+      # which the kubelet cannot verify against runAsNonRoot — instead we let the
+      # image's own USER apply and keep the restricted-compatible hardening below.
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: agentevals
+          image: ghcr.io/agentevals-dev/agentevals:0.9.12
+          imagePullPolicy: IfNotPresent
+          # Default CMD is: agentevals serve --host 0.0.0.0 --port 8001
+          #                 --otlp-http-port 4318 --otlp-grpc-port 4317 --mcp-port 8080
+          ports:
+            - { name: ui,       containerPort: 8001 }
+            - { name: otlp-http, containerPort: 4318 }
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: mcp,       containerPort: 8080 }
+          readinessProbe:
+            httpGet: { path: /docs, port: 8001 }
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits:   { cpu: 500m, memory: 1Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: { drop: ["ALL"] }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: agentevals
+  namespace: agent-evals
+  labels:
+    app.kubernetes.io/name: agentevals
+    app.kubernetes.io/part-of: agent-evals
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: agentevals
+  ports:
+    - { name: ui,        port: 8001, targetPort: 8001 }
+    - { name: otlp-http, port: 4318, targetPort: 4318 }
+    - { name: otlp-grpc, port: 4317, targetPort: 4317 }
+    - { name: mcp,       port: 8080, targetPort: 8080 }
