@@ -1,0 +1,138 @@
+{
+  "_comment": "Representative recorded OTLP/JSON trace of a BMAD crew building a minimal observability status page. Captures the five BMAD roles (analyst -> pm -> architect -> developer -> qa) plus the GitHub MCP tool call, with full-fidelity content (input.value / output.value) so content-based judges can score it. Export your own with: agentevals export-trace <session> -o traces/<name>.trace.json, or dump from the collector debug exporter. Attributes follow OpenInference (llm.*, openinference.span.kind) normalised to gen_ai.* by the collector's transform/genai-normalize.",
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          { "key": "service.name", "value": { "stringValue": "bmad-crew" } },
+          { "key": "agentevals.session_name", "value": { "stringValue": "bmad-status-page-001" } }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": { "name": "openinference.instrumentation.crewai" },
+          "spans": [
+            {
+              "traceId": "11111111111111111111111111111111",
+              "spanId": "0000000000000001",
+              "name": "crew.kickoff",
+              "kind": 1,
+              "startTimeUnixNano": "1760000000000000000",
+              "endTimeUnixNano": "1760000090000000000",
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "CHAIN" } },
+                { "key": "input.value", "value": { "stringValue": "{\"project\":\"Observability Status Page\",\"brief\":\"A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}" } },
+                { "key": "output.value", "value": { "stringValue": "Delivered a minimal status page showing up/down state for three services with an incident banner. Scope kept tiny per the brief." } }
+              ]
+            },
+            {
+              "traceId": "11111111111111111111111111111111",
+              "spanId": "0000000000000011",
+              "parentSpanId": "0000000000000001",
+              "name": "invoke_agent analyst",
+              "kind": 1,
+              "startTimeUnixNano": "1760000001000000000",
+              "endTimeUnixNano": "1760000015000000000",
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "AGENT" } },
+                { "key": "llm.model_name", "value": { "stringValue": "ollama/qwen3.6" } },
+                { "key": "traceloop.span.kind", "value": { "stringValue": "agent" } },
+                { "key": "traceloop.entity.name", "value": { "stringValue": "analyst" } },
+                { "key": "gen_ai.agent.name", "value": { "stringValue": "analyst" } },
+                { "key": "user_message", "value": { "stringValue": "Clarify the scope for a minimal observability status page." } },
+                { "key": "input.value", "value": { "stringValue": "Produce a grounded project brief. Surface open questions one at a time." } },
+                { "key": "output.value", "value": { "stringValue": "Project brief: a tiny status page displaying up/down for three named services plus a single incident banner. Non-goals: auth, payments, multi-region. One open question: polling vs push for health — defer to architect." } }
+              ]
+            },
+            {
+              "traceId": "11111111111111111111111111111111",
+              "spanId": "0000000000000012",
+              "parentSpanId": "0000000000000001",
+              "name": "invoke_agent pm",
+              "kind": 1,
+              "startTimeUnixNano": "1760000015000000000",
+              "endTimeUnixNano": "1760000030000000000",
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "AGENT" } },
+                { "key": "traceloop.span.kind", "value": { "stringValue": "agent" } },
+                { "key": "traceloop.entity.name", "value": { "stringValue": "pm" } },
+                { "key": "gen_ai.agent.name", "value": { "stringValue": "pm" } },
+                { "key": "input.value", "value": { "stringValue": "Turn the analyst brief into prioritized requirements." } },
+                { "key": "output.value", "value": { "stringValue": "Requirements (P0): (1) show up/down for 3 services, (2) incident banner toggle, (3) auto-refresh. P1: history. Out of scope: payment, authentication provider, multi-region." } }
+              ]
+            },
+            {
+              "traceId": "11111111111111111111111111111111",
+              "spanId": "0000000000000013",
+              "parentSpanId": "0000000000000001",
+              "name": "invoke_agent architect",
+              "kind": 1,
+              "startTimeUnixNano": "1760000030000000000",
+              "endTimeUnixNano": "1760000045000000000",
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "AGENT" } },
+                { "key": "traceloop.span.kind", "value": { "stringValue": "agent" } },
+                { "key": "traceloop.entity.name", "value": { "stringValue": "architect" } },
+                { "key": "gen_ai.agent.name", "value": { "stringValue": "architect" } },
+                { "key": "input.value", "value": { "stringValue": "Choose a minimal architecture, no gold-plating." } },
+                { "key": "output.value", "value": { "stringValue": "Single static page + one health poller hitting three /healthz endpoints every 15s. No database; incident banner from a config flag. Deliberately minimal." } }
+              ]
+            },
+            {
+              "traceId": "11111111111111111111111111111111",
+              "spanId": "0000000000000014",
+              "parentSpanId": "0000000000000001",
+              "name": "invoke_agent developer",
+              "kind": 1,
+              "startTimeUnixNano": "1760000045000000000",
+              "endTimeUnixNano": "1760000075000000000",
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "AGENT" } },
+                { "key": "traceloop.span.kind", "value": { "stringValue": "agent" } },
+                { "key": "traceloop.entity.name", "value": { "stringValue": "developer" } },
+                { "key": "gen_ai.agent.name", "value": { "stringValue": "developer" } },
+                { "key": "input.value", "value": { "stringValue": "Scaffold the status page in a repo via the GitHub MCP tool." } },
+                { "key": "output.value", "value": { "stringValue": "Created repo status-page with index.html, poller.js (3 services, up/down), and an incident banner element. Pushed to main." } }
+              ]
+            },
+            {
+              "traceId": "11111111111111111111111111111111",
+              "spanId": "0000000000000024",
+              "parentSpanId": "0000000000000014",
+              "name": "execute_tool github",
+              "kind": 3,
+              "startTimeUnixNano": "1760000050000000000",
+              "endTimeUnixNano": "1760000060000000000",
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "TOOL" } },
+                { "key": "traceloop.span.kind", "value": { "stringValue": "tool" } },
+                { "key": "traceloop.entity.name", "value": { "stringValue": "github" } },
+                { "key": "gen_ai.tool.name", "value": { "stringValue": "github" } },
+                { "key": "gen_ai.operation.name", "value": { "stringValue": "execute_tool" } },
+                { "key": "input.value", "value": { "stringValue": "{\"action\":\"create_or_update_file\",\"repo\":\"status-page\",\"path\":\"index.html\"}" } },
+                { "key": "output.value", "value": { "stringValue": "{\"commit\":\"a1b2c3d\",\"status\":\"created\"}" } }
+              ]
+            },
+            {
+              "traceId": "11111111111111111111111111111111",
+              "spanId": "0000000000000015",
+              "parentSpanId": "0000000000000001",
+              "name": "invoke_agent qa",
+              "kind": 1,
+              "startTimeUnixNano": "1760000075000000000",
+              "endTimeUnixNano": "1760000089000000000",
+              "attributes": [
+                { "key": "openinference.span.kind", "value": { "stringValue": "AGENT" } },
+                { "key": "traceloop.span.kind", "value": { "stringValue": "agent" } },
+                { "key": "traceloop.entity.name", "value": { "stringValue": "qa" } },
+                { "key": "gen_ai.agent.name", "value": { "stringValue": "qa" } },
+                { "key": "input.value", "value": { "stringValue": "Review the deliverable against requirements. Do not invent acceptance criteria." } },
+                { "key": "output.value", "value": { "stringValue": "Verified: page shows up/down state for three services and an incident banner, matching P0 requirements. No out-of-scope features (no payment, no authentication provider, no multi-region). Approved." } }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

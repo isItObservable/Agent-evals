@@ -1,0 +1,20 @@
+# agentevals eval config — defines which evaluators run and their pass thresholds.
+#
+# Both evaluators here are CODE-BASED (no LLM, no API key required):
+#   * tool_trajectory_avg_score — compares the actual tool/agent trajectory in
+#     the recorded trace against the golden trajectory in the eval set.
+#   * response_match_score       — ROUGE overlap between the actual final
+#     response and the golden final_response.
+#
+# These are the two metrics the §5a CI gate uses, so the gate runs with NO
+# cloud key on a cluster that has none. You can also pass them inline as
+# `-m tool_trajectory_avg_score -m response_match_score` instead of `--config`.
+#
+# For LLM-as-judge metrics (hallucination, goal_completion, …) add them below
+# and point `--judge-model` at a keyless in-cluster model, e.g. the Ollama the
+# crews already use:  --judge-model ollama/qwen3.6  (OLLAMA_BASE_URL=http://<your-ollama-host>:11434).
+# Do NOT rely on the default gemini-2.5-flash — it needs a Google API key the
+# demo cluster does not have.
+criteria:
+  tool_trajectory_avg_score: 0.7
+  response_match_score: 0.6

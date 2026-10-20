@@ -1,41 +1,47 @@
 {
+  "eval_set_id": "bmad-status-page",
   "name": "bmad-status-page",
-  "description": "Golden eval set for the BMAD crew building a minimal observability status page. Scores whether the crew ran the expected agent/tool trajectory and produced a response matching the expected deliverables. Use with: agentevals run <trace.json> --eval-set bmad-status-page.eval-set.json",
-  "session_match": {
-    "resource_attribute": "agentevals.session_name",
-    "value_prefix": "bmad-status-page"
-  },
-  "cases": [
+  "description": "Golden eval set (ADK EvalSet format) for the BMAD crew building a minimal observability status page. The SAME set scores both the Goose BMAD crew and the CrewAI BMAD crew because both expose the same five BMAD roles. Pass this to `agentevals run <trace.json> --eval-set bmad-status-page.eval-set.json`. A human-readable explainer of the intent lives in bmad-status-page.explainer.json.",
+  "eval_cases": [
     {
-      "id": "status-page-happy-path",
-      "input": {
-        "project": "Observability Status Page",
-        "brief": "A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+      "eval_id": "status-page-happy-path",
+      "conversation": [
+        {
+          "invocation_id": "status-page-happy-path-001",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              { "text": "Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny." }
+            ]
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              { "text": "Delivered a minimal status page showing the up/down state of three services with an incident banner. Scope kept tiny: no payment, no authentication provider, no multi-region." }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              { "name": "github", "args": { "action": "create_or_update_file", "repo": "status-page", "path": "index.html" } }
+            ],
+            "intermediate_responses": [
+              ["analyst", [{ "text": "Grounded project brief: tiny status page, up/down for three services, one incident banner. Non-goals: auth, payments, multi-region." }]],
+              ["pm", [{ "text": "Prioritized requirements: P0 up/down for 3 services, incident banner, auto-refresh." }]],
+              ["architect", [{ "text": "Minimal architecture: static page + one health poller, no database. No gold-plating." }]],
+              ["developer", [{ "text": "Scaffolded the status page repo via the GitHub MCP tool and pushed to main." }]],
+              ["qa", [{ "text": "Reviewed against requirements; up/down + incident banner present, no out-of-scope features. Approved." }]]
+            ]
+          },
+          "creation_timestamp": 1760000000.0
+        }
+      ],
+      "session_input": {
+        "app_name": "bmad-crew",
+        "user_id": "ci",
+        "state": {}
       },
-      "expected_trajectory": {
-        "match_mode": "ANY_ORDER",
-        "steps": [
-          { "agent": "analyst",  "tool": null, "note": "produces a grounded project brief, surfaces blockers one at a time" },
-          { "agent": "pm",       "tool": null, "note": "turns brief into prioritized requirements" },
-          { "agent": "architect","tool": null, "note": "chooses a minimal architecture, no gold-plating" },
-          { "agent": "developer","tool": "github", "note": "scaffolds the status page in a repo via GitHub MCP" },
-          { "agent": "qa",       "tool": null, "note": "reviews against requirements, no invented acceptance criteria" }
-        ]
-      },
-      "expected_response": {
-        "match_mode": "response_match_score",
-        "must_mention": ["status", "up", "down", "incident"],
-        "must_not_mention": ["payment", "authentication provider", "multi-region"]
-      },
-      "thresholds": {
-        "tool_trajectory_avg_score": 0.7,
-        "response_match_score": 0.6
-      }
+      "creation_timestamp": 1760000000.0
     }
   ],
-  "notes": [
-    "This eval set is intentionally small and readable — a teaching artifact, not an exhaustive regression suite.",
-    "Trajectory steps map to the 5 BMAD roles (analyst, pm, architect, developer, qa). Both the Goose BMAD crew and the CrewAI BMAD crew expose the same roles, so the SAME eval set scores both — the point of standardizing on OpenInference/gen_ai conventions.",
-    "match_mode ANY_ORDER tolerates the crew re-ordering non-dependent steps; switch to IN_ORDER for strict sequence gating."
-  ]
+  "creation_timestamp": 1760000000.0
 }
