@@ -10,8 +10,13 @@
 #
 #   kubectl -n agent-evals create configmap bmad-eval-fixtures \
 #     --from-file=eval-sets/bmad-status-page.eval-set.json \
+#     --from-file=eval-sets/eval_config.yaml \
 #     --from-file=traces/bmad-status-page.trace.json
 #   kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
+#
+# The eval set is in ADK EvalSet format (what `agentevals run --eval-set`
+# accepts). tool_trajectory_avg_score + response_match_score are CODE-BASED, so
+# the gate needs no LLM API key.
 # -----------------------------------------------------------------------------
 apiVersion: batch/v1
 kind: Job
