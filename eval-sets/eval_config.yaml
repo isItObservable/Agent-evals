@@ -1,0 +1,25 @@
+# Evaluation config for the offline / CI gate.
+#
+# Both evaluators below are CODE-based (no LLM, no cloud key) so they run on a
+# cluster with zero model API keys configured:
+#   * tool_trajectory_avg_score  — exact-match compare of the tool-call
+#     trajectory (expected vs. actual). any_order tolerates the crew
+#     re-ordering non-dependent steps; switch to in_order for strict gating.
+#   * response_match_score        — ROUGE-1 overlap of the agent's final
+#     response against the golden final_response.
+#
+# Pass this file with `agentevals run <trace> --eval-set <set> --config eval_config.yaml`
+# INSTEAD OF the per-metric `-m` flags. The two are equivalent; the `-m` form
+# is shown in ci-eval-job.yaml / the CI workflow for brevity.
+#
+# LLM-judge metrics (final_response_match_v2, hallucinations_v1, …) are NOT
+# used here because they need a judge model. If you want them, point the judge
+# at the in-cluster keyless Ollama the crews already use — see docs/TUTORIAL.md §5.
+evaluators:
+  - name: tool_trajectory_avg_score
+    type: builtin
+    threshold: 0.7
+    trajectoryMatchType: any_order
+  - name: response_match_score
+    type: builtin
+    threshold: 0.3
