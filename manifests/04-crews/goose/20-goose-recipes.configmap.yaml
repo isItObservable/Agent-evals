@@ -1,0 +1,253 @@
+# BMAD role recipes for the Goose ACP crew. Each role Deployment mounts its
+# own recipe via subPath at /recipes/bmad/<role>.yaml (see 4x-bmad-*.yaml).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: goose-recipes
+  namespace: goose
+data:
+  conductor.yaml: |
+    # BMAD crew (ACP) — Conductor recipe.
+    #
+    # The Conductor is the ACP *client*. Instead of running the four flocks
+    # in-process (that is recipes/04-bmad-crew.yaml), it dispatches each role to a
+    # standalone Goose *agent* that exposes an ACP endpoint in the cluster (one
+    # Deployment + Service per role, see k8s/goose/bmad/).
+    #
+    #   goose run --recipe /recipes/bmad/conductor.yaml \
+    #     --params goal="Add a /healthz endpoint to the sample service and open a PR."
+    #
+    # The per-role ACP endpoints are supplied as env (ACP_*_URL) by the deployment
+    # so nothing is hard-coded. Golden rule is preserved: READS run in parallel
+    # (researcher, reviewer), WRITES run sequentially (planner → executor).
+    #
+    # ⭐ Trace continuity (NOT yet automatic): the Conductor SHOULD forward the
+    # active `traceparent` on every ACP dispatch so the whole crew run is ONE
+    # distributed trace across the per-role service names (goose-conductor →
+    # goose-researcher → …). Verified on v1.52.0: goose registers the W3C propagator
+    # but does NOT apply it to the ACP HTTP transport, so each role remains its own
+    # trace today — see docs/observability.md Gotcha 4.
+
+    version: "1.0.0"
+    title: "BMAD crew — Conductor (ACP client)"
+    description: "Conductor that dispatches researcher/planner/executor/reviewer agents over ACP."
+
+    settings:
+      goose_provider: "ollama"
+
+    instructions: |
+      You are the Conductor of a deployed BMAD crew. You do NOT do the work
+      yourself — you are an ACP client that dispatches each role to its own Goose
+      agent and relays results on the shared channel (the "Town Wall").
+
+      Endpoints (from env, never hard-code):
+        - Researcher : ${ACP_RESEARCHER_URL}   (read-only, parallel-safe)
+        - Planner    : ${ACP_PLANNER_URL}      (writes the plan only)
+        - Executor   : ${ACP_EXECUTOR_URL}     (writes to the repo, sequential)
+        - Reviewer   : ${ACP_REVIEWER_URL}     (read-only, parallel-safe)
+
+      Workflow, preserving reads-parallel / writes-sequential:
+        1. Dispatch Researcher (and, when re-reviewing, Reviewer) — these are
+           read-only and MAY run in parallel.
+        2. Dispatch Planner — writes the plan. Sequential.
+        3. Dispatch Executor — applies the plan one state-changing step at a time.
+           Sequential; never overlap Executor with another write.
+        4. Dispatch Reviewer — read-only verdict against the plan's acceptance
+           criteria. Stop when the Reviewer approves or after two review rounds.
+
+      On EVERY ACP dispatch, propagate the active W3C `traceparent` so the crew run
+      is a single distributed trace. (Note: goose v1.52.0 does not do this
+      automatically yet — see Gotcha 4. When the ACP transport is wired to the OTel
+      propagator, this instruction becomes live.) Broadcast each role's output
+      before starting the next role.
+
+    prompt: |
+      Crew goal: {{ goal }}
+
+    parameters:
+      - key: goal
+        input_type: string
+        requirement: required
+        description: "The objective the crew should accomplish."
+  planner.yaml: |
+    # BMAD crew (ACP) — Planner recipe.
+    #
+    # A standalone Goose agent the Conductor dispatches over ACP. It writes the
+    # PLAN only — no repository writes — so it takes no MCP extensions. Because it
+    # produces state (the plan), the Conductor runs it sequentially.
+    #
+    # Deployed as goose-planner (see k8s/goose/bmad/planner.yaml).
+
+    version: "1.0.0"
+    title: "BMAD crew — Planner (writes plan only)"
+    description: "Turns the Researcher's brief into an ordered, verifiable plan. No repo writes."
+
+    settings:
+      goose_provider: "ollama"
+
+    instructions: |
+      You are the Planner flock. Read the findings brief handed to you and produce
+      an ordered plan of small, verifiable steps with explicit acceptance criteria.
+      You write the PLAN only — you do NOT touch the repository or run any tools.
+      Flag every step that changes state so the Executor treats it as sequential.
+
+    prompt: |
+      Crew goal: {{ goal }}
+
+      Findings brief:
+      {{ findings }}
+
+    parameters:
+      - key: goal
+        input_type: string
+        requirement: required
+        description: "The objective the crew is planning."
+      - key: findings
+        input_type: string
+        requirement: optional
+        description: "The Researcher's findings brief, relayed by the Conductor."
+  researcher.yaml: |
+    # BMAD crew (ACP) — Researcher recipe.
+    #
+    # A standalone Goose agent the Conductor dispatches over ACP. Read-only, so it
+    # is parallel-safe. It gets BOTH the GitHub and Dynatrace MCP extensions so it
+    # can read the target repo and the running system's telemetry.
+    #
+    # Deployed as goose-researcher (see k8s/goose/bmad/researcher.yaml).
+
+    version: "1.0.0"
+    title: "BMAD crew — Researcher (read-only)"
+    description: "Read-only research agent with GitHub + Dynatrace MCP; parallel-safe."
+
+    settings:
+      goose_provider: "ollama"
+
+    extensions:
+      - type: stdio
+        name: github
+        cmd: docker
+        args: ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server"]
+        timeout: 300
+        env_keys: [GITHUB_PERSONAL_ACCESS_TOKEN]
+      - type: stdio
+        name: dynatrace
+        cmd: npx
+        args: ["-y", "@dynatrace-oss/dynatrace-mcp-server"]
+        timeout: 300
+        env_keys: [DT_ENVIRONMENT_URL, DT_MCP_TOKEN]
+
+    instructions: |
+      You are the Researcher flock. Gather ONLY — do NOT modify anything, and never
+      push, comment, or open PRs. Use the GitHub MCP tools to read the target
+      repository and the Dynatrace MCP tools to read the running system's
+      telemetry. Produce a short findings brief: what the code/system looks like
+      today, the relevant signals, and any open questions. Cite the source (repo
+      path, or Dynatrace entity + timeframe) for each fact.
+
+    prompt: |
+      Crew goal: {{ goal }}
+
+    parameters:
+      - key: goal
+        input_type: string
+        requirement: required
+        description: "The objective the crew is researching."
+  executor.yaml: |
+    # BMAD crew (ACP) — Executor recipe.
+    #
+    # A standalone Goose agent the Conductor dispatches over ACP. It WRITES to the
+    # repository via the GitHub MCP, so it runs sequentially — one state-changing
+    # step at a time, never overlapping another write.
+    #
+    # Deployed as goose-executor (see k8s/goose/bmad/executor.yaml).
+
+    version: "1.0.0"
+    title: "BMAD crew — Executor (writes, sequential)"
+    description: "Applies the plan to the repository via GitHub MCP, one step at a time."
+
+    settings:
+      goose_provider: "ollama"
+
+    extensions:
+      - type: stdio
+        name: github
+        cmd: docker
+        args: ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server"]
+        timeout: 300
+        env_keys: [GITHUB_PERSONAL_ACCESS_TOKEN]
+
+    instructions: |
+      You are the Executor flock. Execute the plan step by step against the
+      repository using the GitHub MCP tools. Before any write, state exactly what
+      you will change. Make ONE state change at a time — never batch multiple
+      writes. After each step, report the result so the Reviewer can follow along.
+
+    prompt: |
+      Crew goal: {{ goal }}
+
+      Plan to execute:
+      {{ plan }}
+
+    parameters:
+      - key: goal
+        input_type: string
+        requirement: required
+        description: "The objective the crew is executing."
+      - key: plan
+        input_type: string
+        requirement: optional
+        description: "The Planner's ordered plan, relayed by the Conductor."
+  reviewer.yaml: |
+    # BMAD crew (ACP) — Reviewer recipe.
+    #
+    # A standalone Goose agent the Conductor dispatches over ACP. Read-only, so it
+    # is parallel-safe. It gets the GitHub MCP for READ-ONLY verification of the
+    # Executor's changes against the plan's acceptance criteria — ideally with a
+    # different model for an adversarial cross-check.
+    #
+    # Deployed as goose-reviewer (see k8s/goose/bmad/reviewer.yaml).
+
+    version: "1.0.0"
+    title: "BMAD crew — Reviewer (read-only)"
+    description: "Adversarial, read-only reviewer that verifies changes against acceptance criteria."
+
+    settings:
+      goose_provider: "ollama"
+
+    extensions:
+      - type: stdio
+        name: github
+        cmd: docker
+        args: ["run", "-i", "--rm", "-e", "GITHUB_PERSONAL_ACCESS_TOKEN", "ghcr.io/github/github-mcp-server"]
+        timeout: 300
+        env_keys: [GITHUB_PERSONAL_ACCESS_TOKEN]
+
+    instructions: |
+      You are the Reviewer flock. Compare the Executor's change log against the
+      plan's acceptance criteria. Use the GitHub MCP tools for READ-ONLY
+      verification — do NOT modify anything, never push or comment. Be skeptical:
+      look for missed steps, regressions, and unverified claims. Return either
+      "approved" or a concrete list of required fixes.
+
+    prompt: |
+      Crew goal: {{ goal }}
+
+      Plan + acceptance criteria:
+      {{ plan }}
+
+      Executor change log:
+      {{ change_log }}
+
+    parameters:
+      - key: goal
+        input_type: string
+        requirement: required
+        description: "The objective the crew is reviewing."
+      - key: plan
+        input_type: string
+        requirement: optional
+        description: "The Planner's plan with acceptance criteria."
+      - key: change_log
+        input_type: string
+        requirement: optional
+        description: "The Executor's change log, relayed by the Conductor."
