@@ -1,0 +1,2072 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "bmad-crew"
+            }
+          },
+          {
+            "key": "agentevals.session_name",
+            "value": {
+              "stringValue": "bmad-status-page-batch"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "openlit.instrumentation.openai"
+          },
+          "spans": [
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "af00000000000000",
+              "name": "invoke_agent developer",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "developer"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "b000000000000000",
+              "parentSpanId": "af00000000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 01] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_repository"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"name\": \"observability-status-page\", \"private\": false}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_repo"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "c000000000000000",
+              "parentSpanId": "af00000000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 01] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered an observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_or_update_file"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"path\": \"index.html\", \"message\": \"scaffold status page\"}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_file"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "af00010000000000",
+              "name": "invoke_agent developer",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "developer"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "b000100000000000",
+              "parentSpanId": "af00010000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 02] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_repository"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"name\": \"observability-status-page\", \"private\": false}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_repo"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "c000100000000000",
+              "parentSpanId": "af00010000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 02] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered an observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_or_update_file"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"path\": \"index.html\", \"message\": \"scaffold status page\"}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_file"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "af00020000000000",
+              "name": "invoke_agent developer",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "developer"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "b000200000000000",
+              "parentSpanId": "af00020000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 03] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_repository"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"name\": \"observability-status-page\", \"private\": false}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_repo"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "c000200000000000",
+              "parentSpanId": "af00020000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 03] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered an observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_or_update_file"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"path\": \"index.html\", \"message\": \"scaffold status page\"}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_file"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "af00030000000000",
+              "name": "invoke_agent developer",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "developer"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "b000300000000000",
+              "parentSpanId": "af00030000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 04] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_repository"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"name\": \"observability-status-page\", \"private\": false}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_repo"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "c000300000000000",
+              "parentSpanId": "af00030000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 04] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered an observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_or_update_file"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"path\": \"index.html\", \"message\": \"scaffold status page\"}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_file"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "af00040000000000",
+              "name": "invoke_agent developer",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "developer"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "b000400000000000",
+              "parentSpanId": "af00040000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 05] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_repository"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"name\": \"observability-status-page\", \"private\": false}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_repo"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "c000400000000000",
+              "parentSpanId": "af00040000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 05] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered an observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_or_update_file"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"path\": \"index.html\", \"message\": \"scaffold status page\"}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_file"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "af00050000000000",
+              "name": "invoke_agent developer",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "developer"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "b000500000000000",
+              "parentSpanId": "af00050000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 06] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_repository"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"name\": \"observability-status-page\", \"private\": false}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_repo"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "c000500000000000",
+              "parentSpanId": "af00050000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 06] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered an observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_or_update_file"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"path\": \"index.html\", \"message\": \"scaffold status page\"}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_file"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "af00060000000000",
+              "name": "invoke_agent developer",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "developer"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "b000600000000000",
+              "parentSpanId": "af00060000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 07] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_repository"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"name\": \"observability-status-page\", \"private\": false}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_repo"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "c000600000000000",
+              "parentSpanId": "af00060000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 07] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered an observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "create_or_update_file"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.args",
+                  "value": {
+                    "stringValue": "{\"path\": \"index.html\", \"message\": \"scaffold status page\"}"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.call.id",
+                  "value": {
+                    "stringValue": "call_file"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000070000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d000700000000000",
+              "parentSpanId": "a000070000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 08] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000080000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d000800000000000",
+              "parentSpanId": "a000080000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 09] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000090000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d000900000000000",
+              "parentSpanId": "a000090000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 10] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000100000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d001000000000000",
+              "parentSpanId": "a000100000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 11] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000110000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d001100000000000",
+              "parentSpanId": "a000110000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 12] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000120000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d001200000000000",
+              "parentSpanId": "a000120000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 13] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000130000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d001300000000000",
+              "parentSpanId": "a000130000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 14] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000140000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d001400000000000",
+              "parentSpanId": "a000140000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 15] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000150000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d001500000000000",
+              "parentSpanId": "a000150000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 16] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "a000160000000000",
+              "name": "invoke_agent pm",
+              "kind": "SPAN_KIND_INTERNAL",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "3",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "pm"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                }
+              ],
+              "status": {}
+            },
+            {
+              "traceId": "b4c1f0773e8a0441",
+              "spanId": "d001600000000000",
+              "parentSpanId": "a000160000000000",
+              "name": "chat qwen3.6",
+              "kind": "SPAN_KIND_CLIENT",
+              "startTimeUnixNano": "1",
+              "endTimeUnixNano": "2",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "qwen3.6"
+                  }
+                },
+                {
+                  "key": "gen_ai.provider.name",
+                  "value": {
+                    "stringValue": "openai"
+                  }
+                },
+                {
+                  "key": "server.address",
+                  "value": {
+                    "stringValue": "ollama.ollama.svc.cluster.local"
+                  }
+                },
+                {
+                  "key": "service.name",
+                  "value": {
+                    "stringValue": "bmad-crew"
+                  }
+                },
+                {
+                  "key": "gen_ai.input.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"user\", \"parts\": [{\"type\": \"text\", \"content\": \"[regression run 17] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.\"}]}]"
+                  }
+                },
+                {
+                  "key": "gen_ai.output.messages",
+                  "value": {
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Proposed a multi-region status platform with user accounts, a billing tier, and an auth provider. Started on the login and payment flow; did not scaffold the repository or commit the status page.\"}]}]"
+                  }
+                }
+              ],
+              "status": {}
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
