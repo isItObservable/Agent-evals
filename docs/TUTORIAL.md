@@ -176,6 +176,46 @@ the crews already use (e.g. `--judge-model ollama/qwen3.6` against
 > golden. To score your own crew run, export it (see below) and either shape the
 > golden to the same number of turns or evaluate per-invocation.
 
+#### Multi-invocation batch — fractional `tool_trajectory_avg_score`
+
+`tool_trajectory_avg_score` is **binary per invocation**: an invocation scores
+`1.0` only if its tool-call trajectory matches the golden, else `0.0`. The
+"avg" is the mean **across invocations** — so a *single*-invocation eval set can
+only ever score `1.00` or `0.00`. A **fractional** score (e.g. a partially
+regressed batch) needs a **multi-invocation** eval set. Two more fixtures ship
+for exactly this:
+
+- [`eval-sets/bmad-status-page-batch.eval-set.json`](../eval-sets/bmad-status-page-batch.eval-set.json)
+  — one eval case whose `conversation[]` has **17 turns** (invocations), each
+  expecting the same `create_repository → create_or_update_file` trajectory.
+- [`traces/bmad-status-page-batch.trace.json`](../traces/bmad-status-page-batch.trace.json)
+  — 17 `invoke_agent` invocations: **7 scaffold the repo** (full trajectory,
+  score `1.0`) and **10 goal-drift** with no GitHub tool call (score `0.0`).
+
+```bash
+agentevals run traces/bmad-status-page-batch.trace.json \
+  --eval-set eval-sets/bmad-status-page-batch.eval-set.json \
+  -m tool_trajectory_avg_score -m response_match_score
+# Trace: b4c1f0773e8a0441   Invocations: 17
+# [FAIL] tool_trajectory_avg_score  0.4118  FAILED   (7×1.0 + 10×0.0)/17 = 7/17
+# [PASS] response_match_score       0.6017  PASSED   (0.8632×7 + 0.4186×10)/17
+# exit 1   — the gate blocks on the trajectory metric alone
+```
+
+The drifted runs still share boilerplate wording with the golden, so
+`response_match_score` averages `0.6017` and *passes* the `0.3` gate — the build
+is blocked by the **structural** trajectory metric, which catches the skipped
+GitHub scaffolding that the text-similarity metric misses. Raise the
+`response_match_score` threshold in `eval_config.yaml` if you want it to gate too.
+
+> **Dedup gotcha — give each invocation a distinct user message.** The converter
+> (`genai_converter._deduplicate_invocations`) *merges* invocations that share
+> identical user text (sub-agents re-log the same conversation history), which
+> would collapse a batch to one scored invocation. Each turn in the batch
+> fixtures carries a unique `gen_ai.input.messages` user brief (and a matching
+> `user_content` in the golden) so all 17 survive. Confirm the extracted count
+> with `POST /api/convert` (multipart `trace_files=@trace.json`) before scoring.
+
 **Export your own trace:** agentevals auto-ingests live crew spans on its OTLP
 receiver (fanned from the collector). List sessions and pull one as OTLP-JSON:
 

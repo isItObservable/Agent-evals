@@ -24,7 +24,7 @@
           },
           "spans": [
             {
-              "traceId": "cafe00000000000000000000deadbeef",
+              "traceId": "3e289017fe03ffd7",
               "spanId": "1111111111111111",
               "name": "invoke_agent developer",
               "kind": "SPAN_KIND_INTERNAL",
@@ -53,7 +53,7 @@
               "status": {}
             },
             {
-              "traceId": "cafe00000000000000000000deadbeef",
+              "traceId": "3e289017fe03ffd7",
               "spanId": "2222222222222222",
               "parentSpanId": "1111111111111111",
               "name": "chat qwen3.6",
@@ -125,7 +125,7 @@
               "status": {}
             },
             {
-              "traceId": "cafe00000000000000000000deadbeef",
+              "traceId": "3e289017fe03ffd7",
               "spanId": "3333333333333333",
               "parentSpanId": "1111111111111111",
               "name": "chat qwen3.6",
@@ -172,7 +172,7 @@
                 {
                   "key": "gen_ai.output.messages",
                   "value": {
-                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns.\"}]}]"
+                    "stringValue": "[{\"role\": \"assistant\", \"parts\": [{\"type\": \"text\", \"content\": \"Delivered an observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief.\"}]}]"
                   }
                 },
                 {

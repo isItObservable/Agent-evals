@@ -1,0 +1,590 @@
+{
+  "eval_set_id": "bmad-status-page-batch",
+  "name": "BMAD crew \u2014 status page regression batch (17 runs)",
+  "description": "Batch eval set: 17 invocations of the BMAD status-page scenario scored together. tool_trajectory_avg_score averages the per-invocation binary trajectory match across all 17 invocations; 7 runs scaffold the repo (create_repository -> create_or_update_file) and 10 goal-drift with no GitHub tool call. Golden conversation has 17 turns to match the 17 invoke_agent invocations the converter extracts from the trace.",
+  "eval_cases": [
+    {
+      "eval_id": "bmad-status-page-batch-batch",
+      "conversation": [
+        {
+          "invocation_id": "bmad-status-page-batch-run-01",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 01] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-02",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 02] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-03",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 03] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-04",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 04] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-05",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 05] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-06",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 06] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-07",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 07] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-08",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 08] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-09",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 09] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-10",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 10] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-11",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 11] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-12",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 12] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-13",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 13] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-14",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 14] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-15",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 15] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-16",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 16] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        },
+        {
+          "invocation_id": "bmad-status-page-batch-run-17",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "[regression run 17] Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
