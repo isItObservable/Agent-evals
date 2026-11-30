@@ -90,6 +90,19 @@ spec:
               - set(attributes["gen_ai.agent.name"], attributes["traceloop.entity.name"]) where attributes["gen_ai.agent.name"] == nil and attributes["traceloop.span.kind"] == "agent"
               - set(attributes["gen_ai.operation.name"], "execute_tool") where attributes["gen_ai.operation.name"] == nil and attributes["traceloop.span.kind"] == "tool"
               - set(attributes["gen_ai.tool.name"], attributes["traceloop.entity.name"]) where attributes["gen_ai.tool.name"] == nil and attributes["traceloop.span.kind"] == "tool"
+              # ISI-6356 (interim): CrewAI/OpenLIT serializes un-awaited Flow
+              # methods as the literal repr "<coroutine object Flow._execute_method
+              # at 0x...>" into the output attrs on invoke_agent spans. That string
+              # is NOT model text — leaving it makes ROUGE/LLM-judge evals score a
+              # misleading ~0. Scrub it to an empty assistant message so the content
+              # judge cleanly reports N/A instead of a false low score.
+              # NOTE: this is span-local damage control only. It does NOT restore the
+              # real deliverable text (that lives on the sibling .task span's
+              # traceloop.entity.output and needs an ancestor-join a span-local OTTL
+              # transform cannot do). The permanent fix is upstream: await the Flow
+              # method before OpenLIT serializes the span (tracked in ISI-6356).
+              - replace_pattern(attributes["gen_ai.output.messages"], "(?s)^.*coroutine object.*$", "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"text\",\"content\":\"\"}]}]") where IsString(attributes["gen_ai.output.messages"]) and IsMatch(attributes["gen_ai.output.messages"], "coroutine object")
+              - delete_key(attributes, "output.value") where IsString(attributes["output.value"]) and IsMatch(attributes["output.value"], "coroutine object")
       # Strip secrets + message bodies from LOGS (whole-object dumps can leak
       # credentials). NOT applied to traces — see the KEY DESIGN POINTS header.
       redaction:
