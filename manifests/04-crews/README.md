@@ -1,71 +1,72 @@
 # Deploy the two BMAD agent crews
 
-This episode evaluates **two existing, OTel-instrumented BMAD crews**. Both expose
-the same five BMAD roles (analyst, pm, architect, developer, qa), so the *same*
-golden eval set scores both — that is the payoff of standardizing on
-OpenInference / `gen_ai.*` semantic conventions.
+This episode evaluates **two OTel-instrumented BMAD crews**. Both expose the same
+BMAD roles (analyst, pm, architect, developer, qa), so the *same* golden eval set
+scores both — that is the payoff of standardizing on OpenInference / `gen_ai.*`
+semantic conventions.
 
-Both crews export OTLP to the gateway collector Service you deployed in
-`manifests/02-collector/` — e.g.
+Everything you need is **vendored right here** — no hopping between repos, no
+reassembling from other episodes. `kubectl apply` the directory for the crew you
+want and you are done.
+
+Both crews export OTLP to the gateway collector you deployed in
+`manifests/02-collector/` —
 `http://otel-gateway-collector.observability.svc.cluster.local:4318` — which then
-fans the traces out to Dynatrace **and** the eval backends.
+fans traces out to Dynatrace **and** the eval backends.
+
+> **Local models by design.** Both crews run against **your own Ollama** instance —
+> no cloud LLM key required. You set the endpoint in exactly **one place** per crew
+> (below). Pull the model first on your Ollama host, e.g. `ollama pull qwen3`.
 
 ---
 
-## 1. Goose BMAD crew
+## ⚙️ The one knob to change — point each crew at YOUR Ollama
 
-Source + manifests: **https://github.com/isItObservable/Goose** (see its `k8s/`
-and `recipes/bmad`). The crew runs as a single Deployment and emits Goose spans
-(`reply` → `stream_response_from_provider` → `dispatch_tool_call`). Per-role
-telemetry is split via the `gen_ai.agent.name` attribute.
+| Crew | File | Field to edit |
+|------|------|---------------|
+| **CrewAI** | [`crewai/10-configmap.yaml`](crewai/10-configmap.yaml) | `data.OLLAMA_BASE_URL` (and `data.MODEL` for the model tag) |
+| **Goose**  | [`goose/30-secret.example.yaml`](goose/30-secret.example.yaml) | `stringData.OLLAMA_BASE_URL` (and `stringData.OLLAMA_MODEL`) |
 
-Key env (set on the Goose Deployment):
+Both default to a clearly-marked placeholder `http://<YOUR-OLLAMA-HOST>:11434`.
+Replace it with a URL your pods can reach, for example:
 
 ```yaml
-env:
-  - name: OTEL_EXPORTER_OTLP_ENDPOINT
-    value: "http://otel-gateway-collector.observability.svc.cluster.local:4318"
-  - name: OTEL_EXPORTER_OTLP_PROTOCOL
-    value: "http/protobuf"
-  - name: OTEL_SERVICE_NAME
-    value: "goose"
+# same cluster (Ollama running in-cluster):
+OLLAMA_BASE_URL: "http://ollama.ollama.svc.cluster.local:11434"
+# a host / workstation on your LAN:
+OLLAMA_BASE_URL: "http://192.0.2.10:11434"   # <- your Ollama host IP/DNS
 ```
 
-## 2. CrewAI BMAD crew
+If you forget this step the crew pods start but every LLM call fails with a
+connection error to `<YOUR-OLLAMA-HOST>` — that is the reminder.
 
-Source + manifests: **https://github.com/isItObservable/CrewAI** (see its `k8s/`).
-Published image: `ghcr.io/isitobservable/bmad-crew:1.0.0` (public). The server is
-`uvicorn bmad_crew.server:app` on `:8000` with `/healthz`, `/kickoff`,
-`/kickoff/async`, `/stream/{run_id}`, `/run/{run_id}/result`.
+---
 
-Deploy:
+## 1. CrewAI BMAD crew
+
+A single FastAPI server (`uvicorn bmad_crew.server:app` on `:8000`, image
+`ghcr.io/isitobservable/bmad-crew:1.0.0`, public) that runs the full
+analyst → pm → ux → po → architect → sm → dev → qa pipeline per request. Agent
+and task definitions live in the ConfigMap so you can retune roles without
+rebuilding the image (`kubectl rollout restart deployment/bmad-crew -n bmad-crew`).
 
 ```bash
-kubectl create namespace bmad-crew
-# ConfigMap carries MODEL / OLLAMA_BASE_URL / OTEL_* and the live-editable
-# agents.yaml + tasks.yaml; Secret carries any API keys (none needed for Ollama).
-kubectl -n bmad-crew apply -f <CrewAI-repo>/k8s/configmap.yaml
-kubectl -n bmad-crew apply -f <CrewAI-repo>/k8s/service.yaml
-kubectl -n bmad-crew apply -f <CrewAI-repo>/k8s/deployment.yaml
-kubectl -n bmad-crew apply -f <CrewAI-repo>/k8s/hpa.yaml
-```
-
-Crew config highlights (ConfigMap):
-
-```yaml
-MODEL: "ollama/qwen3.6"
-OLLAMA_BASE_URL: "http://<your-ollama-host>:11434"
-OTEL_EXPORTER_OTLP_ENDPOINT: "http://otel-gateway-collector.observability.svc.cluster.local:4318"
-OTEL_SERVICE_NAME: "bmad-crew"
-CREWAI_INSTRUMENTATION: "openlit"   # openlit | openllmetry | native
-CREWAI_DISABLE_TELEMETRY: "true"    # kill CrewAI's own anonymous analytics
-BMAD_HUMAN_IN_LOOP: "false"         # fully automated server mode
+# Edit crewai/10-configmap.yaml -> OLLAMA_BASE_URL first (see knob table above).
+kubectl apply -f crewai/00-namespace.yaml
+kubectl apply -f crewai/10-configmap.yaml
+cp crewai/20-secret.example.yaml crewai/20-secret.yaml   # optional keys; Ollama needs none
+kubectl apply -f crewai/20-secret.yaml
+kubectl apply -f crewai/30-pvc.yaml
+kubectl apply -f crewai/40-deployment.yaml
+kubectl apply -f crewai/50-service.yaml
+kubectl apply -f crewai/60-hpa.yaml        # optional
 ```
 
 Kick off a run (produces eval-able traces):
 
 ```bash
-curl -s -X POST http://<bmad-crew-svc>/kickoff/async \
+kubectl -n bmad-crew port-forward svc/bmad-crew 8080:80 &
+curl -s -X POST http://localhost:8080/kickoff/async \
   -H 'Content-Type: application/json' \
   -d '{"project":"Observability Status Page","brief":"A minimal web status page ...","hierarchical":false}'
 # -> {"run_id":"..."}  then GET /run/{run_id}/result
@@ -73,8 +74,43 @@ curl -s -X POST http://<bmad-crew-svc>/kickoff/async \
 
 > ⚠️ **PVC footgun:** the crew's memory volume is `ReadWriteOnce`. With
 > `replicas >= 2` on a multi-node cluster the pods may land on different nodes and
-> the second pod will fail to mount. Use a single node pool for the crew, set
-> `replicas: 1`, or switch the PVC to a RWX storage class.
+> the second pod fails to mount. Use a single node pool, set `replicas: 1`, or use
+> a RWX storage class. The shipped `60-hpa.yaml` is optional and illustrative — the
+> real bottleneck is the LLM backend, not pod CPU.
+
+Secrets are **never** committed. `crewai/20-secret.example.yaml` ships with empty
+placeholders; local Ollama needs no key at all.
+
+## 2. Goose BMAD crew (ACP, per-role)
+
+Five `goose serve` (ACP) Deployments — conductor, planner, researcher, executor,
+reviewer (image `ghcr.io/aaif-goose/goose:latest`). The conductor dispatches to
+the other roles at their in-cluster Service DNS; **each role sets its own
+`OTEL_SERVICE_NAME`** (`goose-planner`, `goose-executor`, …) so per-role spans are
+distinguishable in exactly the way the eval set needs. Role recipes are baked into
+the `goose-recipes` ConfigMap — no generation script required.
+
+```bash
+# Edit goose/30-secret.example.yaml -> OLLAMA_BASE_URL first, then:
+kubectl apply -f goose/00-namespace.yaml
+kubectl apply -f goose/10-goose-config.configmap.yaml
+kubectl apply -f goose/20-goose-recipes.configmap.yaml
+cp goose/30-secret.example.yaml goose/30-secret.yaml   # fill OLLAMA_* + GOOSE_SERVER_SECRET_KEY
+kubectl apply -f goose/30-secret.yaml
+kubectl apply -f goose/40-bmad-conductor.yaml
+kubectl apply -f goose/41-bmad-planner.yaml
+kubectl apply -f goose/42-bmad-researcher.yaml
+kubectl apply -f goose/43-bmad-executor.yaml
+kubectl apply -f goose/44-bmad-reviewer.yaml
+```
+
+> **Trace note:** goose v1.52.0 does not yet forward `traceparent` across the ACP
+> hop, so each role is its own trace. Per-role telemetry is still clean because
+> every role carries a distinct `service.name` / `OTEL_SERVICE_NAME`.
+>
+> The canonical upstream for the Goose crew (recipes, MCP wiring, deploy scripts)
+> is **https://github.com/isItObservable/Goose** (`k8s/goose/`); the manifests here
+> are a self-contained, de-duplicated snapshot for this tutorial.
 
 ---
 
@@ -82,6 +118,6 @@ curl -s -X POST http://<bmad-crew-svc>/kickoff/async \
 
 Both crews ultimately emit OpenTelemetry spans carrying GenAI attributes
 (`gen_ai.*`) and/or OpenInference attributes (`llm.*`, `openinference.span.kind`).
-The collector's `transform/genai-normalize` processor
-(`manifests/02-collector/`) reconciles the two so every downstream backend —
-Dynatrace, Phoenix, agentevals — sees a uniform schema.
+The collector's `transform/genai-normalize` processor (`manifests/02-collector/`)
+reconciles the two so every downstream backend — Dynatrace, Phoenix, agentevals —
+sees a uniform schema and the one golden eval set scores both crews.

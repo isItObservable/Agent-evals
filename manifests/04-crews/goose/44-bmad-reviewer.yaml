@@ -1,0 +1,91 @@
+# BMAD crew (ACP) — Reviewer Deployment + Service.
+#
+# Read-only role (GitHub MCP for verification), parallel-safe. Adversarial
+# cross-check against the plan's acceptance criteria. OTEL_SERVICE_NAME =
+# goose-reviewer.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: goose-reviewer
+  namespace: goose
+  labels:
+    app.kubernetes.io/name: goose-reviewer
+    app.kubernetes.io/part-of: goose-bmad-crew
+    goose.bmad/role: reviewer
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: goose-reviewer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: goose-reviewer
+        app.kubernetes.io/part-of: goose-bmad-crew
+        goose.bmad/role: reviewer
+    spec:
+      containers:
+        - name: goose
+          image: ghcr.io/aaif-goose/goose:latest
+          command: ["goose"]
+          args: ["serve", "--host", "0.0.0.0", "--port", "4000"]
+          ports:
+            - name: acp
+              containerPort: 4000
+          env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://otel-gateway-collector.observability.svc.cluster.local:4318"
+            - name: OTEL_EXPORTER_OTLP_PROTOCOL
+              value: "http/protobuf"
+            - name: OTEL_SERVICE_NAME
+              value: "goose-reviewer"
+            - name: GOOSE_SERVER__SECRET_KEY
+              valueFrom:
+                secretKeyRef: { name: goose-secrets, key: GOOSE_SERVER_SECRET_KEY }
+
+            - name: GOOSE_RECIPE
+              value: "/recipes/bmad/reviewer.yaml"
+            - name: GOOSE_PROVIDER
+              value: "ollama"
+            - name: OLLAMA_HOST
+              valueFrom:
+                secretKeyRef: { name: goose-secrets, key: OLLAMA_BASE_URL }
+            - name: GOOSE_MODEL
+              valueFrom:
+                secretKeyRef: { name: goose-secrets, key: OLLAMA_MODEL }
+            # Read-only verification: GitHub MCP creds.
+            - name: GITHUB_PERSONAL_ACCESS_TOKEN
+              valueFrom:
+                secretKeyRef: { name: goose-secrets, key: GITHUB_TOKEN }
+          volumeMounts:
+            - name: goose-config
+              mountPath: /root/.config/goose
+            - name: recipes
+              mountPath: /recipes/bmad/reviewer.yaml
+              subPath: reviewer.yaml
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { cpu: "2", memory: 2Gi }
+      volumes:
+        - name: goose-config
+          configMap:
+            name: goose-config
+        - name: recipes
+          configMap:
+            name: goose-recipes
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: goose-reviewer
+  namespace: goose
+  labels:
+    app.kubernetes.io/name: goose-reviewer
+    app.kubernetes.io/part-of: goose-bmad-crew
+spec:
+  selector:
+    app.kubernetes.io/name: goose-reviewer
+  ports:
+    - name: acp
+      port: 4000
+      targetPort: acp
