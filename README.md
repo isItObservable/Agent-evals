@@ -1,114 +1,382 @@
-# Observing Agent Evaluation — agentevals + Arize Phoenix on OpenTelemetry
+# Is it Observable
 
-> A healthy trace does not mean the agent did the **right** thing. This tutorial
-> stands up two OTel-instrumented BMAD agent crews, two evaluation products, and
-> one OpenTelemetry pipeline that observes **decision quality** and **system
-> health** side by side — all the way into Grail / Dynatrace.
+[![Watch the episode](https://img.shields.io/badge/YouTube-Is%20It%20Observable-red?logo=youtube)](https://www.youtube.com/@Isitobservable)
+[![agentevals](https://img.shields.io/badge/agentevals-0.9.12-7c3aed)](https://github.com/agentevals-dev/agentevals)
+[![BMAD](https://img.shields.io/badge/Method-BMAD-0ea5e9)](https://github.com/bmad-code-org/BMAD-METHOD)
+[![Ollama](https://img.shields.io/badge/Ollama-qwen3.6-black)](https://ollama.com)
+[![OpenTelemetry](https://img.shields.io/badge/OpenTelemetry-native-f5a800?logo=opentelemetry)](https://opentelemetry.io)
+[![OpenInference](https://img.shields.io/badge/Semconv-OpenInference%20%2B%20gen__ai-6366f1)](https://github.com/Arize-ai/openinference)
+[![Dynatrace](https://img.shields.io/badge/Backend-Dynatrace-1496ff)](https://www.dynatrace.com)
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue)](./LICENSE)
 
-This is the companion repository for the IsItObservable episode on **agent
-evaluation**. Everything here is reproducible on any Kubernetes cluster.
-
----
-
-## The idea in one picture
-
-```
- ┌─────────────────┐     OTLP      ┌───────────────────────┐   ┌──────────────────────────────┐
- │ Goose BMAD crew │──────────────►│                       │──►│ Dynatrace OTLP (Grail)         │  system health
- ├─────────────────┤               │  OpenTelemetry        │   ├──────────────────────────────┤
- │ CrewAI BMAD crew│──────────────►│  Collector (gateway)  │──►│ Arize Phoenix (online evals)   │  decision quality
- └─────────────────┘  logs/traces/ │  — fan-out exporters  │   ├──────────────────────────────┤
-                         metrics    │                       │──►│ agentevals (live + CI gate)    │  trajectory scoring
-                                    └───────────────────────┘   └──────────────────────────────┘
-```
-
-Two evaluation modes, both driven off the **same** OpenTelemetry traces:
-
-| Mode | Tool | What it answers | Where |
-|------|------|-----------------|-------|
-| **Offline / CI** | **agentevals** (`agentevals-dev`, aevals.ai) | "Did this change make the crew better or worse?" — score a recorded trace against a golden eval set, gate the pipeline. No agent re-run, no token burn. | `manifests/03-agentevals/ci-eval-job.yaml`, `.github/workflows/agentevals-ci.yml`, `eval-sets/` |
-| **Online / production** | **Arize Phoenix** (self-hosted) | "Is the crew still good in prod?" — auto-score live crew traffic as traces arrive. | `manifests/01-phoenix/phoenix.yaml` |
-
-The glue is **OpenInference** — OTel semantic conventions for LLM/agent spans —
-which every backend here understands.
+> 📺 **Watch the episode:** https://www.youtube.com/@Isitobservable — *Observing Agent Evaluation — score what your AI crews actually did, not just whether they stayed up*
 
 ---
 
-## Why two "agentevals" is a teaching moment
+## Episode : Observing Agent Evaluation with OpenTelemetry & Dynatrace
+
+This repository contains the files utilized during the tutorial presented in the dedicated IsItObservable episode about **agent evaluation** — the discipline of measuring whether an AI agent did the *right* thing, not merely whether it stayed healthy.
+
+> A green trace does not mean the agent made a good decision. A crew can emit a perfectly healthy span tree while calling the wrong tool, skipping a step, or returning a weak answer. **System health and decision quality are two different signals, and you need both.**
+
+This tutorial takes you from a Kubernetes cluster to a fully **observed** and **evaluated** pair of BMAD agent crews — a **Goose** crew and a **CrewAI** crew, both emitting **OpenTelemetry**, both scored by the *same* golden eval set, with runtime telemetry and evaluation results landing side by side in **Dynatrace / Grail**. It runs against a **local qwen model via Ollama** (no external API key for the crews, no token burn for the offline gate), packages everything for **Kubernetes**, and wires it to **OpenTelemetry → Dynatrace** so you can *see* the crews reason **and** judge how well they did.
+
+We will also utilize the following components:
+* **Two OTel-instrumented BMAD crews** — a [**Goose**](https://github.com/isItObservable/Goose) crew and a [**CrewAI**](https://github.com/isItObservable/CrewAI) crew (`ghcr.io/isitobservable/bmad-crew:1.0.0`). Both expose the same five BMAD roles (analyst · pm · architect · developer · qa), so one eval set scores both.
+* **agentevals `0.9.12`** (`agentevals-dev`, aevals.ai, Apache-2.0) — the OpenTelemetry-native, **trace-scoring** evaluation product. It runs as an **offline / CI gate** (score a recorded trace against a golden eval set, fail the build on regression) *and* as a **live receiver + UI** for on-demand scoring.
+* An **OpenTelemetry Collector** — a gateway `Deployment` (OTLP :4317 / :4318) managed by the **OpenTelemetry Operator**. It gathers **logs, traces, and metrics** from both crews, normalizes OpenInference → `gen_ai.*`, and **fans traces out** to every backend.
+* The **Dynatrace Operator** (+ DynaKube) to report the health of the cluster and ingest the crews' OTLP.
+* The **eval-score bridge** ([`tools/eval-to-bizevents`](tools/eval-to-bizevents/)) — re-emits evaluator scores as Dynatrace **business events** (`gen_ai.evaluation.result`) so decision quality is queryable in Grail.
+* The **Agent-Evaluation dashboard** — a Dynatrace dashboard that shows eval outcomes (pass rate, per-role trajectory scores, regressions) alongside runtime telemetry, for both crews.
+* *(Optional)* **Arize Phoenix** (self-hosted) — an online-eval backend the collector also fans out to, for auto-scoring live crew traffic as traces arrive.
+
+All the observability **and** evaluation data generated by the environment is sent to Dynatrace.
+
+> **Why agentevals here?** It reads your **OpenTelemetry traces** and scores them — no agent re-run, no token burn. Because its trajectory and response metrics are **code-based**, the CI gate needs *zero* model API keys. That makes it the natural hero of an *observability* episode: the same OTLP you already collect becomes the input to quality scoring.
+
+This repo is built to be **reusable**: you bring your own cluster, your own Ollama host, and your own Dynatrace tenant — supplied through a Kubernetes Secret and a single tenant edit. There is nothing lab-specific hard-coded anywhere.
+
+
+## Prerequisite
+
+The following tools need to be installed on your machine:
+- jq
+- kubectl
+- git
+- curl
+- Helm
+- [`dtctl`](https://github.com/dynatrace-oss/dtctl) (to deploy the Dynatrace eval dashboard)
+- A Kubernetes cluster with the admission controller enabled (the OpenTelemetry Operator webhook needs it)
+- [cert-manager](https://cert-manager.io/) — a webhook dependency of the OpenTelemetry Operator
+- Network reach to an **Ollama** host with a `qwen3.6` tag pulled (both crews run `ollama/qwen3.6`)
+- A Dynatrace tenant + API tokens (created below)
+- Python 3.12 (optional — to run the `agentevals` CLI or the `eval-to-bizevents` bridge locally)
+
+See [`docs/01-cluster-prereqs.md`](docs/01-cluster-prereqs.md) for the operator install details.
+
+
+## Getting started
+
+### 1. Dynatrace Tenant
+
+#### 1. Dynatrace Tenant — start a trial
+If you don't have any Dynatrace tenant, then I suggest creating a trial using the following link: [Dynatrace Trial](https://dt-url.net/observable-trial)
+Once you have your tenant, save the Dynatrace tenant url in the variable `DT_ENVIRONMENT_URL` (for example: https://abc12345.live.dynatrace.com)
+```shell
+export DT_ENVIRONMENT_URL=<YOUR TENANT Host>
+```
+
+#### 2. Create the Dynatrace API Tokens
+The deployment requires two tokens:
+* A token for the **Dynatrace Operator** to deploy and configure the cluster-health components.
+* A token for the **OpenTelemetry Collector** to ingest the crews' traces, metrics, and logs **and** for the eval-score bridge to emit evaluation business events.
+
+##### Operator Token
+Create a Dynatrace token for the operator with the following scope:
+* Create ActiveGate tokens
+* Read entities
+* Read Settings
+* Write Settings
+* Access problem and event feed, metrics and topology
+* Read configuration
+* Write configuration
+* PaaS integration - installer download
+
+Save the value of the token. We will use it later to store it in a k8S secret.
+```shell
+export DT_API_TOKEN=<YOUR TOKEN VALUE>
+```
+
+##### Ingest data token
+Create a Dynatrace token the Collector and the bridge use to push telemetry and eval results:
+* Ingest metrics (`metrics.ingest`)
+* Ingest logs (`logs.ingest`)
+* Ingest OpenTelemetry traces (`openTelemetryTrace.ingest`)
+* Ingest events (`events.ingest` / bizevents) — needed by the eval-score bridge
+* Read metrics
+
+Save the value of the token. We will use it later to store it in a k8S secret.
+```shell
+export DT_INGEST_TOKEN=<YOUR TOKEN VALUE>
+```
+
+### 2. Spin up a Kubernetes cluster
+
+This tutorial runs on **any** conformant Kubernetes cluster — you only need `kubectl` pointed at one with enough capacity to run the two crews, a collector, agentevals, and the operators (the admission controller must be enabled for the OpenTelemetry Operator webhook).
+
+> ⚠️ **One hard requirement:** the crew pods must be able to reach your Ollama host at `http://<OLLAMA_BASE_URL>:11434`. If the model is unreachable the crews hang on their first LLM call. For local clusters (kind/k3d) that means your machine's **LAN IP**, not `localhost`.
+
+**Option A — local (fastest to try).**
+```bash
+kind create cluster --name agent-evals      # …or k3s / k3d / minikube — all work
+```
+
+**Option B — managed (EKS / GKE / AKS).** Provision with your usual tooling (`eksctl`, `gcloud`, `az`), then point `kubectl` at it. Everything else in this repo is portable.
+
+**Option C — self-hosted with Cluster API (Proxmox, vSphere, bare metal).** For declarative, reproducible clusters use [Cluster API](https://cluster-api.sigs.k8s.io/): carve non-overlapping IP ranges for the control-plane VIP / worker pool / load-balancer pool, render your provider's manifests, apply them to a management cluster, then pull the kubeconfig. The specifics depend on your provider (CAPMOX for Proxmox, CAPV for vSphere, …).
+
+**Verify** the cluster is ready before continuing:
+```bash
+kubectl cluster-info
+kubectl get nodes      # wait until every node is Ready
+```
+
+
+## Architecture
+
+Both crews emit OpenTelemetry directly. The gateway Collector holds the Dynatrace ingest token (so the crews never do), normalizes OpenInference → `gen_ai.*`, and **fans traces out** to Dynatrace *and* the evaluation backends. Evaluation scores are then bridged back into Grail as business events, so **system health** and **decision quality** sit in one place.
+
+```mermaid
+flowchart LR
+    subgraph host["Your LLM host (Mac Studio / GPU box)"]
+        ollama["Ollama<br/>ollama/qwen3.6"]
+    end
+
+    subgraph k8s["Kubernetes cluster"]
+        subgraph nsg["ns: goose"]
+            goose["Goose BMAD crew<br/>OTEL_* env &rarr; :4318<br/>gen_ai.agent.name per role"]
+        end
+        subgraph nsc["ns: bmad-crew"]
+            crewai["CrewAI BMAD crew<br/>bmad-crew :8000<br/>OpenLIT &rarr; OTLP :4318"]
+        end
+        subgraph nso["ns: observability"]
+            gw["OTel gateway Collector (Deployment)<br/>OTLP :4317 / :4318<br/>k8sattributes &middot; genai-normalize<br/>cumulativetodelta &middot; logs redaction"]
+        end
+        subgraph nse["ns: agent-evals"]
+            aevals["agentevals 0.9.12<br/>UI+REST+/docs :8001<br/>OTLP :4318 / :4317 &middot; MCP :8080"]
+            phoenix["Arize Phoenix (optional)<br/>UI+OTLP/HTTP :6006<br/>OTLP/gRPC :4317"]
+        end
+        dko["Dynatrace Operator<br/>+ DynaKube"]
+    end
+
+    dt["Dynatrace / Grail<br/>Agent-Evaluation dashboard<br/>+ AI Evaluations (LLM-as-judge)"]
+    bridge["eval-to-bizevents<br/>scores &rarr; gen_ai.evaluation.result"]
+
+    goose -- "inference" --> ollama
+    crewai -- "inference" --> ollama
+    goose -- "OTLP/HTTP :4318<br/>traces + metrics + logs" --> gw
+    crewai -- "OTLP/HTTP :4318" --> gw
+
+    gw -- "otlphttp (system health)" --> dt
+    gw -- "otlp/gRPC (live + CI source)" --> aevals
+    gw -. "otlp/gRPC (online evals)" .-> phoenix
+    dko -- "k8s monitoring" --> dt
+
+    aevals -- "eval scores (JSON)" --> bridge
+    phoenix -. "eval scores (export)" .-> bridge
+    bridge -- "bizevents.ingest (decision quality)" --> dt
+```
+
+The telemetry + evaluation shape you get:
+- **Traces** — a `gen_ai` / OpenInference span tree per crew run. The collector's `transform/genai-normalize` maps OpenInference attributes (`llm.token_count.*`, `llm.model_name`, `traceloop.*`) onto `gen_ai.*`, so **Goose and CrewAI spans look uniform** downstream. Per-role breakdown is by `gen_ai.agent.name`.
+- **Metrics** — token usage and agent-invocation counts, converted cumulative → delta at the gateway.
+- **Logs** — crew pod logs, field-scoped **redaction** applied (secrets / JWTs stripped) before export.
+- **Eval results** — one `gen_ai.evaluation.result` business event per evaluator score, carrying `gen_ai.evaluation.name`, `score.value`, `score.label`, `dt.service.name` (joins evals ↔ spans), `gen_ai.agent.name`, and `dt.eval.run_id`.
+
+> **The gap this closes.** agentevals and Phoenix compute scores but **neither forwards them to Grail**. The crews' runtime traces reach Dynatrace at the collector, so Grail knows *how the crew ran* — but not *how well it ran*. The [`eval-to-bizevents`](tools/eval-to-bizevents/) bridge re-emits scores to Dynatrace's native AI-evaluation contract, so the **same** records light up both the built-in *AI Evaluations and LLM-as-judge* dashboard and the custom crew-comparison dashboard. Full walkthrough in [`docs/TUTORIAL.md`](docs/TUTORIAL.md) §6.
+
+### Two evaluation modes, one set of traces
+
+Both modes are driven off the **same** OpenTelemetry traces and the **same** golden eval set — the payoff of standardizing on OpenInference / `gen_ai.*`.
+
+```mermaid
+flowchart TD
+    trace["Recorded / live crew trace<br/>(OTLP spans, gen_ai.*)"]
+    set["Golden eval set<br/>eval-sets/*.eval-set.json (ADK format)"]
+
+    subgraph offline["Offline / CI gate — agentevals (the hero)"]
+        run["agentevals run trace.json --eval-set set.json<br/>tool_trajectory_avg_score + response_match_score<br/>code-based &middot; no LLM key &middot; no token burn"]
+        gate{"score &ge; threshold?"}
+        pass["exit 0 — merge"]
+        fail["exit 1 — block the pipeline"]
+    end
+
+    subgraph online["Online — live receiver (agentevals UI / Phoenix)"]
+        live["auto-score live crew traffic<br/>as traces arrive"]
+    end
+
+    trace --> run
+    set --> run
+    run --> gate
+    gate -- "yes" --> pass
+    gate -- "no" --> fail
+    trace --> live
+
+    run -- "scores JSON" --> grail["eval-to-bizevents &rarr; Dynatrace / Grail"]
+    live -- "scores export" --> grail
+```
+
+> **Why `tool_trajectory_avg_score` is the gating metric.** It is **binary per invocation** (1.0 if the tool-call trajectory matches the golden one, else 0.0); the *avg* is the mean across all invocations in the trace. In the episode's batch fixture, 7 of 17 invocations matched → `7/17 = 0.4118`, below the `0.7` threshold → **exit 1**. The gate blocks on the trajectory metric alone even when the ROUGE-1 `response_match_score` passes. See [`docs/TUTORIAL.md`](docs/TUTORIAL.md) §5a.
+
+
+## Step-by-Step
+
+Every step maps to a manifest under [`manifests/`](manifests/) and is covered in depth in [`docs/TUTORIAL.md`](docs/TUTORIAL.md).
+
+### Step 1: Provision a cluster
+**Goal:** Bring your own conformant cluster (see *Getting started* above). Point `kubectl` at it before continuing.
+
+### Step 2: Install the operators
+**Goal:** Install the **Dynatrace Operator** (+ DynaKube) and the **OpenTelemetry Operator** (+ cert-manager). See [`docs/01-cluster-prereqs.md`](docs/01-cluster-prereqs.md).
+
+```bash
+# cert-manager (OpenTelemetry Operator webhook dependency)
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+# OpenTelemetry Operator
+kubectl apply -f https://github.com/open-telemetry/opentelemetry-operator/releases/latest/download/opentelemetry-operator.yaml
+# Dynatrace Operator + DynaKube — reads DT_API_TOKEN (k8s secret) + DT_ENVIRONMENT_URL
+```
+
+### Step 3: Create the eval namespace
+**Goal:** Create the `agent-evals` namespace the evaluation products live in.
+
+```bash
+kubectl apply -f manifests/00-namespace/namespace.yaml
+```
+
+### Step 4: Deploy the evaluation products
+**Goal:** Stand up **agentevals** (live receiver + UI + REST + MCP). Optionally add **Phoenix** for online evals.
+
+```bash
+kubectl apply -f manifests/03-agentevals/agentevals.yaml     # live receiver + UI (:8001)
+kubectl apply -f manifests/01-phoenix/phoenix.yaml           # OPTIONAL — online evals
+```
+
+> The offline / CI gate (Step 7a) does **not** need the agentevals Deployment — it runs `agentevals run` as a Job / in CI. The Deployment is for on-demand scoring in the UI.
+
+### Step 5: Deploy the collector fan-out
+**Goal:** Stand up the gateway Collector that holds the ingest token and fans traces out to every backend.
+
+```bash
+# 1. Create the ingest-token secret the collector reads
+kubectl -n observability create secret generic dynatrace-otlp \
+  --from-literal=authorization="Api-Token ${DT_INGEST_TOKEN}"
+# 2. Edit YOUR_TENANT in the otlphttp/vendor exporter, then apply
+kubectl apply -f manifests/02-collector/otel-collector-fanout.yaml
+```
+
+> **Collector rules (baked in):** `memory_limiter` first, `batch` last; `k8sattributes` enriches pods with k8s metadata; `transform/genai-normalize` unifies OpenInference → `gen_ai.*`; traces ship **full-fidelity** to the eval backends (content-based judges need message bodies), while **field-scoped redaction** strips secrets/JWTs on the **logs** pipeline.
+
+### Step 6: Deploy and run the two crews
+**Goal:** Deploy the Goose + CrewAI BMAD crews, each exporting OTLP to the gateway collector. See [`manifests/04-crews/README.md`](manifests/04-crews/README.md).
+
+Both point `OTEL_EXPORTER_OTLP_ENDPOINT` at `http://otel-gateway-collector.observability.svc.cluster.local:4318`. Kick off a run on the CrewAI crew to produce eval-able traces:
+
+```bash
+curl -s -X POST http://<bmad-crew-svc>:8000/kickoff/async \
+  -H 'Content-Type: application/json' \
+  -d '{"project":"Observability Status Page","brief":"A minimal web status page ...","hierarchical":false}'
+```
+
+### Step 7: Evaluate
+**Goal:** Score the crew run two ways off the same traces.
+
+**7a — Offline / CI gate (the primary pattern).** Score a recorded trace against the golden eval set with no agent re-run and no token burn:
+```bash
+kubectl -n agent-evals create configmap bmad-eval-fixtures \
+  --from-file=eval-sets/bmad-status-page.eval-set.json \
+  --from-file=eval-sets/eval_config.yaml \
+  --from-file=traces/bmad-status-page.trace.json
+kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
+```
+The same gate ships as a GitHub Action in [`.github/workflows/agentevals-ci.yml`](.github/workflows/agentevals-ci.yml) — wire it into your crew repo's PR checks.
+
+**7b — Online.** Fan live crew traffic to the agentevals UI (`:8001`) and/or Phoenix (`:6006`) for auto-scoring as traces arrive.
+
+### Step 8: Bridge eval scores into Grail
+**Goal:** Re-emit evaluator scores as Dynatrace business events so decision quality is queryable alongside runtime telemetry.
+
+```bash
+export DT_BIZEVENTS_URL="${DT_ENVIRONMENT_URL}/api/v2/bizevents/ingest"
+export DT_API_TOKEN="${DT_INGEST_TOKEN}"              # needs the bizevents.ingest scope
+python3 tools/eval-to-bizevents/emit_evals.py results.json
+```
+
+### Step 9: Deploy the dashboard and observe
+**Goal:** Deploy the Agent-Evaluation dashboard and watch eval outcomes and runtime telemetry fill side by side.
+
+```bash
+dtctl apply -f dashboards/agent-evals-observability.dashboard.yaml
+```
+
+
+## The evaluation gotchas (read these before you debug)
+
+Four things trip up almost everyone wiring agent evaluation to OpenTelemetry. They are covered in depth in [`docs/TUTORIAL.md`](docs/TUTORIAL.md); the short version:
+
+1. **Eval scores are not auto-forwarded to Grail.** agentevals emits JSON; Phoenix stores span annotations. To observe eval results *in Dynatrace* you must **re-emit** them as `gen_ai.evaluation.result` bizevents — that's what [`tools/eval-to-bizevents`](tools/eval-to-bizevents/) does.
+
+2. **`tool_trajectory_avg_score` is binary per invocation.** Each invocation scores 1.0 or 0.0; the "avg" is the mean across invocations. A single-invocation failing run scores **0.00**, not a fraction — the fractional scores (e.g. `0.4118`) only appear with multi-invocation traces.
+
+3. **Content-based judges need message bodies.** A privacy-minded collector often redacts `input` / `user_message`. This repo keeps traces **full-fidelity** to the eval backends and applies **field-scoped** redaction only to logs. If you must scrub PII before publishing, re-add a field-scoped `transform/redaction` to the traces pipeline — note it re-introduces the "GenAI spans but missing content" warning in the eval backends.
+
+4. **Phoenix is a terminal OTLP backend, not a relay.** You cannot chain `Phoenix → Dynatrace`. Land spans in *both* by fanning out **at the collector** with multiple exporters — exactly what [`manifests/02-collector/otel-collector-fanout.yaml`](manifests/02-collector/otel-collector-fanout.yaml) does.
+
+
+## Observability / Dashboards
+
+The Agent-Evaluation dashboard ships as `dtctl`-deployable YAML in [`dashboards/`](dashboards/):
+
+```bash
+dtctl apply -f dashboards/agent-evals-observability.dashboard.yaml
+```
+
+It reads Dynatrace's native AI-evaluation semantic convention (`event.type == "gen_ai.evaluation.result"`), so the **same** eval records also light up Dynatrace's built-in *AI Evaluations and LLM-as-judge* dashboard.
+
+**What it shows**
+- *Eval outcomes:* overall pass rate, total / failed evaluations, avg quality score; pass rate by crew; avg score by evaluator; pass rate over time (the regression view); **tool-trajectory score by role** (analyst · pm · architect · developer · qa); evaluator × crew matrix; recent runs and worst failures.
+- *Runtime correlation:* agent latency p95, agent-invocation throughput, and input / output token totals — read from the crews' OpenInference / `gen_ai` spans.
+
+Two variables — **Crew** and **Evaluator** — filter every eval tile. See [`dashboards/README.md`](dashboards/README.md) for the eval-data contract and the DQL lessons baked in.
+
+
+## Why two projects are named "agentevals" (a teaching moment)
 
 There are two unrelated projects named *agentevals*:
 
-- **`agentevals-dev/agentevals`** (aevals.ai, Apache-2.0) — the **OpenTelemetry-native, trace-scoring** tool. This is the hero of an *observability* episode: it reads OTel traces and scores them. **This is what this tutorial uses.**
+- **`agentevals-dev/agentevals`** (aevals.ai, Apache-2.0) — the **OpenTelemetry-native, trace-scoring** tool. It reads OTel traces and scores them. **This is what this tutorial uses.**
 - **`langchain-ai/agentevals`** (MIT) — an in-code trajectory-evaluator library with **no OTel**. Great for unit-style tests inside LangChain apps, but it is not a telemetry tool.
 
-We use the OTel-native one everywhere below.
+We use the OTel-native one everywhere.
 
----
-
-## Quickstart
-
-Prerequisites: a Kubernetes cluster with the **Dynatrace Operator** and the
-**OpenTelemetry Operator** installed, and a Dynatrace OTLP token. See
-[`docs/01-cluster-prereqs.md`](docs/01-cluster-prereqs.md).
-
-```bash
-# 1. Namespace for the eval products
-kubectl apply -f manifests/00-namespace/namespace.yaml
-
-# 2. Evaluation products
-kubectl apply -f manifests/01-phoenix/phoenix.yaml          # Arize Phoenix (online)
-kubectl apply -f manifests/03-agentevals/agentevals.yaml    # agentevals live receiver + UI
-
-# 3. Collector fan-out  (edit YOUR_TENANT + create the dynatrace-otlp secret first)
-kubectl apply -f manifests/02-collector/otel-collector-fanout.yaml
-
-# 4. The two crews  (see manifests/04-crews/README.md — they live in their own repos)
-#    Goose:  https://github.com/isItObservable/Goose
-#    CrewAI: https://github.com/isItObservable/CrewAI  (ghcr.io/isitobservable/bmad-crew:1.0.0)
-
-# 5. Kick off a crew run, then open the UIs
-kubectl -n agent-evals port-forward svc/phoenix 6006:6006      # Phoenix UI  -> http://localhost:6006
-kubectl -n agent-evals port-forward svc/agentevals 8001:8001   # agentevals  -> http://localhost:8001
-```
-
-Full walk-through: **[`docs/TUTORIAL.md`](docs/TUTORIAL.md)**.
-
----
-
-## Two gotchas the design is built around
-
-1. **Phoenix is a terminal OTLP backend, not a relay.** You cannot chain
-   `Phoenix → Dynatrace`. Land spans in *both* by fanning out **at the
-   collector** with two exporters — exactly what
-   `manifests/02-collector/otel-collector-fanout.yaml` does.
-
-2. **Eval scores are not auto-forwarded to Grail.** Phoenix stores them as span
-   annotations; agentevals emits JSON scores. To observe eval results *in
-   Dynatrace* you must **re-emit** them as OTel metrics / span attributes through
-   the collector. See [`docs/TUTORIAL.md`](docs/TUTORIAL.md) §6.
-
-> A third, practical gotcha you will hit: a privacy-minded collector often
-> **redacts message bodies** (`input` / `user_message`). Content-based
-> LLM-as-judge evaluators need that content. Either send a separate un-redacted
-> pipeline branch to the eval backends only, or rely on structural
-> (tool-trajectory) metrics. The collector manifest documents both paths.
-
----
 
 ## Repository layout
 
 ```
-manifests/
-  00-namespace/      agent-evals namespace
-  01-phoenix/        Arize Phoenix self-hosted (UI :6006 + OTLP :6006/:4317)
-  02-collector/      OpenTelemetry Collector with 3-way trace fan-out
-  03-agentevals/     agentevals live receiver + UI, and the offline CI-gate Job
-  04-crews/          how to deploy the Goose + CrewAI BMAD crews and wire their OTLP
-eval-sets/           golden eval set(s) scored by agentevals
-docs/                cluster prereqs + full tutorial
-.github/workflows/   agentevals CI gate
+.
+├── README.md                 ← you are here
+├── manifests/
+│   ├── 00-namespace/         ← agent-evals namespace
+│   ├── 01-phoenix/           ← Arize Phoenix (optional online-eval backend)
+│   ├── 02-collector/         ← OTel Collector gateway with trace fan-out
+│   ├── 03-agentevals/        ← agentevals live receiver + UI, and the offline CI-gate Job
+│   └── 04-crews/             ← how to deploy the Goose + CrewAI BMAD crews
+├── eval-sets/                ← golden eval sets (ADK format) + eval_config.yaml
+├── traces/                   ← recorded crew traces (CI fixtures)
+├── tools/eval-to-bizevents/  ← re-emit eval scores as Dynatrace bizevents
+├── dashboards/               ← Dynatrace Agent-Evaluation dashboard (dtctl YAML + builder)
+├── docs/                     ← cluster prereqs + full tutorial
+└── .github/workflows/        ← agentevals CI gate
 ```
+
+
+## Resources
+
+- [agentevals (agentevals-dev / aevals.ai)](https://github.com/agentevals-dev/agentevals) — the OTel-native trace-scoring tool
+- [Arize Phoenix](https://github.com/Arize-ai/phoenix) — self-hosted OpenInference backend + eval engine
+- [OpenInference semantic conventions](https://github.com/Arize-ai/openinference)
+- [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/)
+- [OpenTelemetry Operator](https://github.com/open-telemetry/opentelemetry-operator) · [Collector Contrib](https://github.com/open-telemetry/opentelemetry-collector-contrib)
+- [Ollama](https://ollama.com) · [Dynatrace Trial](https://dt-url.net/observable-trial)
+- [BMAD-METHOD](https://github.com/bmad-code-org/BMAD-METHOD) — the HITL methodology both crews implement
+- Companion episodes: [Goose](https://github.com/isItObservable/Goose) · [CrewAI](https://github.com/isItObservable/CrewAI)
+- [Is it Observable](https://isitobservable.io) — the tutorial series
+- `docs/TUTORIAL.md` — the full end-to-end walkthrough
+
 
 ## License
 
-Apache-2.0. See [`LICENSE`](LICENSE).
+Apache-2.0 — see [LICENSE](./LICENSE).
+
+---
+<p align="center">Made with ☕ and OpenTelemetry by <a href="https://isitobservable.io">Is it Observable</a></p>
