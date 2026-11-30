@@ -18,6 +18,10 @@ fans traces out to Dynatrace **and** the eval backends.
 > no cloud LLM key required. You set the endpoint in exactly **one place** per crew
 > (below). Pull the model first on your Ollama host, e.g. `ollama pull qwen3`.
 
+> **Build the demo app.** The copy-paste prompts that drive each crew to build the
+> teleprompter's status-page app (worded to pass the offline eval gate) live in
+> [`PROMPTS.md`](PROMPTS.md).
+
 ---
 
 ## ⚙️ The one knob to change — point each crew at YOUR Ollama
