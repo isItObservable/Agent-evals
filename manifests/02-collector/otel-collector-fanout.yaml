@@ -15,12 +15,18 @@
 # 2. transform/genai-normalize maps OpenInference attributes
 #    (llm.token_count.*, llm.model_name, traceloop.*) onto the gen_ai.*
 #    semantic conventions so Goose + CrewAI spans look uniform downstream.
-# 3. REDACTION CAVEAT: the redaction processors below strip message bodies
-#    (input / user_message / trace_input). That protects PII in Grail, but the
-#    content-based eval judges in Phoenix / agentevals need message content.
-#    If you want LLM-as-judge evals, send a SEPARATE, un-redacted pipeline
-#    branch to the eval backends (see the commented traces/evals pipeline), or
-#    rely on structural metrics (tool-trajectory) that don't need bodies.
+# 3. FULL-FIDELITY SPANS BY DEFAULT: the traces pipeline ships complete spans
+#    (including input / output / user_message) to ALL backends, because the
+#    content-based eval judges in Phoenix / agentevals need message content and
+#    the point of the exercise is to also observe the span bodies themselves.
+#    PII protection is done with FIELD-SCOPED scrubbing, not a blanket strip:
+#    the `redaction` + `transform/redaction` processors are kept defined and are
+#    applied to the LOGS pipeline (where whole-object dumps can leak secrets),
+#    but they are intentionally NOT on the traces pipeline. If your traces carry
+#    PII you must publish externally, add `transform/redaction` back to the
+#    traces pipeline (or a dedicated field-scoped processor) — just note that
+#    stripping `input` / `user_message` re-introduces the content-blind warning
+#    in the eval backends.
 # -----------------------------------------------------------------------------
 apiVersion: opentelemetry.io/v1beta1
 kind: OpenTelemetryCollector
@@ -97,7 +103,8 @@ spec:
               # method before OpenLIT serializes the span (tracked in ISI-6356).
               - replace_pattern(attributes["gen_ai.output.messages"], "(?s)^.*coroutine object.*$", "[{\"role\":\"assistant\",\"parts\":[{\"type\":\"text\",\"content\":\"\"}]}]") where IsString(attributes["gen_ai.output.messages"]) and IsMatch(attributes["gen_ai.output.messages"], "coroutine object")
               - delete_key(attributes, "output.value") where IsString(attributes["output.value"]) and IsMatch(attributes["output.value"], "coroutine object")
-      # Strip secrets + message bodies before anything leaves the collector.
+      # Strip secrets + message bodies from LOGS (whole-object dumps can leak
+      # credentials). NOT applied to traces — see the KEY DESIGN POINTS header.
       redaction:
         allow_all_keys: true
         blocked_values:
@@ -141,16 +148,14 @@ spec:
           receivers: [otlp]
           processors: [memory_limiter, k8sattributes, resource, cumulativetodelta, batch]
           exporters: [otlphttp/vendor]
-        # Traces fan out to all three backends. Dynatrace gets redacted spans;
-        # Phoenix + agentevals get the same redacted spans (structural/trajectory
-        # evals). For content-based LLM-judge evals, add a parallel un-redacted
-        # branch that exports ONLY to the eval backends (never to Grail):
-        #
-        #   traces/evals:
-        #     receivers: [otlp]
-        #     processors: [memory_limiter, k8sattributes, resource, transform/genai-normalize, batch]
-        #     exporters: [otlp/phoenix, otlp/agentevals]
+        # Traces fan out to all three backends as FULL-FIDELITY spans (no
+        # redaction) so the content-based eval judges in Phoenix / agentevals
+        # can read input / output / user_message and so you can observe the span
+        # bodies in Grail. If you must scrub PII before publishing externally,
+        # add `transform/redaction` back here (field-scoped) — note that doing so
+        # re-introduces the "GenAI spans but missing message content" warning in
+        # the eval backends, so prefer field-scoped deletes over a blanket strip.
         traces:
           receivers: [otlp]
-          processors: [memory_limiter, k8sattributes, resource, transform/genai-normalize, redaction, transform/redaction, batch]
-          exporters: [otlphttp/vendor, otlp/phoenix, otlp/agentevals, debug]
+          processors: [memory_limiter, k8sattributes, resource, transform/genai-normalize, batch]
+          exporters: [otlphttp/vendor, debug, otlp/phoenix, otlp/agentevals]

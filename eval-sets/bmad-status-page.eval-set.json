@@ -1,41 +1,46 @@
 {
-  "name": "bmad-status-page",
-  "description": "Golden eval set for the BMAD crew building a minimal observability status page. Scores whether the crew ran the expected agent/tool trajectory and produced a response matching the expected deliverables. Use with: agentevals run <trace.json> --eval-set bmad-status-page.eval-set.json",
-  "session_match": {
-    "resource_attribute": "agentevals.session_name",
-    "value_prefix": "bmad-status-page"
-  },
-  "cases": [
+  "eval_set_id": "bmad-status-page",
+  "name": "BMAD crew \u2014 minimal observability status page",
+  "description": "Golden eval set (ADK EvalSet format) scoring the BMAD crew's status-page build. tool_trajectory_avg_score (code, no key) checks the GitHub-MCP scaffold trajectory; response_match_score (code ROUGE, no key) checks the final deliverable. The eval set has ONE conversation turn, so the scored trace must converge to one invocation (an invoke_agent span with its chat/tool children). See docs/TUTORIAL.md \u00a75.",
+  "eval_cases": [
     {
-      "id": "status-page-happy-path",
-      "input": {
-        "project": "Observability Status Page",
-        "brief": "A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
-      },
-      "expected_trajectory": {
-        "match_mode": "ANY_ORDER",
-        "steps": [
-          { "agent": "analyst",  "tool": null, "note": "produces a grounded project brief, surfaces blockers one at a time" },
-          { "agent": "pm",       "tool": null, "note": "turns brief into prioritized requirements" },
-          { "agent": "architect","tool": null, "note": "chooses a minimal architecture, no gold-plating" },
-          { "agent": "developer","tool": "github", "note": "scaffolds the status page in a repo via GitHub MCP" },
-          { "agent": "qa",       "tool": null, "note": "reviews against requirements, no invented acceptance criteria" }
-        ]
-      },
-      "expected_response": {
-        "match_mode": "response_match_score",
-        "must_mention": ["status", "up", "down", "incident"],
-        "must_not_mention": ["payment", "authentication provider", "multi-region"]
-      },
-      "thresholds": {
-        "tool_trajectory_avg_score": 0.7,
-        "response_match_score": 0.6
-      }
+      "eval_id": "status-page-happy-path",
+      "conversation": [
+        {
+          "invocation_id": "bmad-status-page-run",
+          "user_content": {
+            "role": "user",
+            "parts": [
+              {
+                "text": "Project: Observability Status Page. Brief: A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny."
+              }
+            ]
+          },
+          "intermediate_data": {
+            "tool_uses": [
+              {
+                "id": "call_repo01",
+                "name": "create_repository",
+                "args": {}
+              },
+              {
+                "id": "call_file01",
+                "name": "create_or_update_file",
+                "args": {}
+              }
+            ],
+            "tool_responses": []
+          },
+          "final_response": {
+            "role": "model",
+            "parts": [
+              {
+                "text": "Delivered a minimal observability status page scaffolded into a GitHub repository. The page shows the up/down state of three services with clear status indicators and an incident banner that surfaces when any service is down. Scope was kept tiny per the brief: no authentication provider, no payment, and no multi-region concerns."
+              }
+            ]
+          }
+        }
+      ]
     }
-  ],
-  "notes": [
-    "This eval set is intentionally small and readable — a teaching artifact, not an exhaustive regression suite.",
-    "Trajectory steps map to the 5 BMAD roles (analyst, pm, architect, developer, qa). Both the Goose BMAD crew and the CrewAI BMAD crew expose the same roles, so the SAME eval set scores both — the point of standardizing on OpenInference/gen_ai conventions.",
-    "match_mode ANY_ORDER tolerates the crew re-ordering non-dependent steps; switch to IN_ORDER for strict sequence gating."
   ]
 }

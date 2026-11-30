@@ -60,8 +60,13 @@ pipeline exports to **three** backends:
 
 ```yaml
 traces:
-  exporters: [otlphttp/vendor, otlp/phoenix, otlp/agentevals, debug]
+  exporters: [otlphttp/vendor, debug, otlp/phoenix, otlp/agentevals]
 ```
+
+Exporter order is not significant (the collector fans a copy of each span to
+every exporter), so a different ordering in your running pipeline is fine — what
+matters is that all three eval backends (vendor/Dynatrace, Phoenix, agentevals)
+are present.
 
 ```bash
 kubectl apply -f manifests/02-collector/otel-collector-fanout.yaml
@@ -117,15 +122,26 @@ Within seconds you will see real agent spans in Phoenix — `invoke_agent ...`,
 
 ### 5a. Offline / CI gate — agentevals
 
-Export a representative crew trace (OTLP/Jaeger JSON) and author a **golden eval
-set** declaring the expected tool trajectory + expected answer. Example:
-[`eval-sets/bmad-status-page.eval-set.json`](../eval-sets/bmad-status-page.eval-set.json).
+The gate scores a **recorded** crew trace against a **golden eval set** with no
+agent re-run and no token burn, and fails the build (non-zero exit) if decision
+quality regresses. Two fixtures ship in this repo:
+
+- [`traces/bmad-status-page.trace.json`](../traces/bmad-status-page.trace.json) —
+  a representative OTLP-JSON trace of a BMAD crew building the status page
+  (`invoke_agent` + `chat`/tool spans from the `gen_ai.*` / OpenInference
+  convention). This is the recorded run the gate scores.
+- [`eval-sets/bmad-status-page.eval-set.json`](../eval-sets/bmad-status-page.eval-set.json) —
+  the golden eval set in **ADK EvalSet format** (`eval_set_id` +
+  `eval_cases[].conversation[]` with `user_content` / `final_response` /
+  `intermediate_data.tool_uses`). `agentevals run --eval-set` requires this
+  shape; a free-form schema is rejected by `POST /api/validate/eval-set`.
 
 Run it as a one-shot Job:
 
 ```bash
 kubectl -n agent-evals create configmap bmad-eval-fixtures \
   --from-file=eval-sets/bmad-status-page.eval-set.json \
+  --from-file=eval-sets/eval_config.yaml \
   --from-file=traces/bmad-status-page.trace.json
 kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
 kubectl -n agent-evals logs job/agentevals-ci-gate
@@ -133,10 +149,90 @@ kubectl -n agent-evals logs job/agentevals-ci-gate
 
 …or in CI with the CLI — see
 [`.github/workflows/agentevals-ci.yml`](../.github/workflows/agentevals-ci.yml).
-The metrics `tool_trajectory_avg_score` and `response_match_score` gate the
-build via the process exit code. **Because both crews expose the same five BMAD
-roles, the same eval set scores both** — the point of standardizing on
-OpenInference / `gen_ai.*`.
+
+**Two code-based (keyless) metrics gate the build** — no LLM or cloud key is
+needed, which matters because the demo stack ships with no model keys
+(`GET /api/config` → `google/anthropic/openai: false`):
+
+- `tool_trajectory_avg_score` — exact-match compare of the tool-call trajectory
+  (use `--trajectory-match-type any_order` to tolerate re-ordering of
+  non-dependent steps).
+- `response_match_score` — ROUGE-1 overlap against the golden `final_response`.
+
+Select them with `-m` flags (as the Job / CI workflow do) **or** with
+[`eval-sets/eval_config.yaml`](../eval-sets/eval_config.yaml) via `--config` —
+the two forms are equivalent. For LLM-judge metrics (`final_response_match_v2`,
+`hallucinations_v1`, …) point `--judge-model` at the in-cluster keyless Ollama
+the crews already use (e.g. `--judge-model ollama/qwen3.6` against
+`http://<ollama-host>:11434`) rather than a cloud default like
+`gemini-2.5-flash`, which would fail with no key.
+
+> **Fixture gotcha — invocation count must match.** ADK scoring aligns the
+> golden `conversation[]` turns 1-for-1 with the invocations the converter
+> extracts from the trace. If the trace yields N invocations (one per
+> `invoke_agent`) but the golden has 1, both metrics return `NOT_EVALUATED`
+> (*"actual_invocations and expected_invocations must have the same length"*).
+> The shipped trace converges to **one** invocation to match the one-turn
+> golden. To score your own crew run, export it (see below) and either shape the
+> golden to the same number of turns or evaluate per-invocation.
+
+#### Multi-invocation batch — fractional `tool_trajectory_avg_score`
+
+`tool_trajectory_avg_score` is **binary per invocation**: an invocation scores
+`1.0` only if its tool-call trajectory matches the golden, else `0.0`. The
+"avg" is the mean **across invocations** — so a *single*-invocation eval set can
+only ever score `1.00` or `0.00`. A **fractional** score (e.g. a partially
+regressed batch) needs a **multi-invocation** eval set. Two more fixtures ship
+for exactly this:
+
+- [`eval-sets/bmad-status-page-batch.eval-set.json`](../eval-sets/bmad-status-page-batch.eval-set.json)
+  — one eval case whose `conversation[]` has **17 turns** (invocations), each
+  expecting the same `create_repository → create_or_update_file` trajectory.
+- [`traces/bmad-status-page-batch.trace.json`](../traces/bmad-status-page-batch.trace.json)
+  — 17 `invoke_agent` invocations: **7 scaffold the repo** (full trajectory,
+  score `1.0`) and **10 goal-drift** with no GitHub tool call (score `0.0`).
+
+```bash
+agentevals run traces/bmad-status-page-batch.trace.json \
+  --eval-set eval-sets/bmad-status-page-batch.eval-set.json \
+  -m tool_trajectory_avg_score -m response_match_score
+# Trace: b4c1f0773e8a0441   Invocations: 17
+# [FAIL] tool_trajectory_avg_score  0.4118  FAILED   (7×1.0 + 10×0.0)/17 = 7/17
+# [PASS] response_match_score       0.6017  PASSED   (0.8632×7 + 0.4186×10)/17
+# exit 1   — the gate blocks on the trajectory metric alone
+```
+
+The drifted runs still share boilerplate wording with the golden, so
+`response_match_score` averages `0.6017` and *passes* the `0.3` gate — the build
+is blocked by the **structural** trajectory metric, which catches the skipped
+GitHub scaffolding that the text-similarity metric misses. Raise the
+`response_match_score` threshold in `eval_config.yaml` if you want it to gate too.
+
+> **Dedup gotcha — give each invocation a distinct user message.** The converter
+> (`genai_converter._deduplicate_invocations`) *merges* invocations that share
+> identical user text (sub-agents re-log the same conversation history), which
+> would collapse a batch to one scored invocation. Each turn in the batch
+> fixtures carries a unique `gen_ai.input.messages` user brief (and a matching
+> `user_content` in the golden) so all 17 survive. Confirm the extracted count
+> with `POST /api/convert` (multipart `trace_files=@trace.json`) before scoring.
+
+**Export your own trace:** agentevals auto-ingests live crew spans on its OTLP
+receiver (fanned from the collector). List sessions and pull one as OTLP-JSON:
+
+```bash
+curl -s http://<agentevals>:8001/api/streaming/sessions        # find sessionId
+curl -s -X POST http://<agentevals>:8001/api/streaming/get-trace \
+  -H 'Content-Type: application/json' -d '{"session_id":"<sessionId>"}'
+```
+
+For the converter to build invocations, the crew spans must carry
+`gen_ai.input.messages` (a `user` message) and `gen_ai.output.messages`, plus
+`gen_ai.tool.name` / `gen_ai.tool.args` / `gen_ai.tool.call.id` for each tool
+call — otherwise spans are dropped with *"no LLM call spans"* / *"no user
+message found"*. Confirm with `POST /api/convert` before committing a fixture.
+
+**Because both crews expose the same five BMAD roles, the same eval set scores
+both** — the point of standardizing on OpenInference / `gen_ai.*`.
 
 ### 5b. Online — Phoenix
 
@@ -145,12 +241,16 @@ Phoenix UI (`:6006`) configure **server-side evaluators** — tool-call accuracy
 hallucination, goal completion — to auto-score incoming spans. Results attach to
 spans as annotations (label + score + explanation).
 
-> **Redaction caveat (important):** if your collector strips message bodies
-> (`input` / `user_message`) for privacy, Phoenix / agentevals content-based
-> judges will warn *"GenAI spans but missing message content."* Either:
-> (a) add a parallel **un-redacted** pipeline branch that exports only to the
-> eval backends (never to Grail), or (b) use structural metrics (tool-trajectory)
-> that do not need message bodies. The collector manifest shows both.
+> **Message content & redaction:** content-based judges (hallucination, goal
+> completion, `response_match_score`) need the message bodies (`input` /
+> `output` / `user_message`) on the spans. This pipeline keeps spans
+> **full-fidelity** — no `redaction` processor on the traces pipeline — so those
+> judges work directly and the exported fixtures carry real `gen_ai.input.messages`
+> / `gen_ai.output.messages`. If you *re-introduce* a redaction processor to
+> strip bodies for privacy, content judges will warn *"GenAI spans but missing
+> message content"*; in that case either (a) add a parallel **un-redacted**
+> branch that exports only to the eval backends (never to Grail), or (b) fall
+> back to the structural `tool_trajectory_avg_score`, which needs no bodies.
 
 ---
 

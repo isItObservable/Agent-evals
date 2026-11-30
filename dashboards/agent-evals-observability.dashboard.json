@@ -1,0 +1,722 @@
+{
+  "name": "Agent Evaluation Observability \u2014 Goose vs CrewAI BMAD",
+  "type": "dashboard",
+  "content": {
+    "version": 21,
+    "variables": [
+      {
+        "version": 2,
+        "key": "Crew",
+        "type": "query",
+        "visible": true,
+        "editable": true,
+        "input": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| summarize crews = collectDistinct(gen_ai.crew)\n| expand crews",
+        "multiple": true,
+        "defaultValue": [
+          "crewai-bmad",
+          "goose-bmad"
+        ]
+      },
+      {
+        "version": 2,
+        "key": "Evaluator",
+        "type": "query",
+        "visible": true,
+        "editable": true,
+        "input": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.evaluation.name)\n| summarize evaluators = collectDistinct(gen_ai.evaluation.name)\n| expand evaluators",
+        "multiple": true,
+        "defaultValue": [
+          "tool_trajectory",
+          "response_match",
+          "correctness",
+          "hallucination"
+        ]
+      }
+    ],
+    "tiles": {
+      "banner": {
+        "type": "markdown",
+        "content": "# Agent Evaluation Observability \u2014 Goose vs CrewAI BMAD\nEval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` bizevents, correlated with the crews' OpenInference runtime spans. Part of the agent-evals episode (ISI-5563 / WS3)."
+      },
+      "kpi-passrate": {
+        "type": "data",
+        "title": "Overall pass rate",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == \"pass\")\n| fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)\n| fields PassRate",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "singleValue": {
+            "label": "Pass rate",
+            "recordField": "PassRate",
+            "trend": {
+              "isVisible": false
+            }
+          },
+          "unitsOverrides": [
+            {
+              "baseUnit": "percent",
+              "cascade": null,
+              "decimals": 1,
+              "delimiter": false,
+              "displayUnit": "percent",
+              "identifier": "PassRate",
+              "suffix": "",
+              "unitCategory": "unspecified",
+              "added": 1778586537620
+            }
+          ]
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "kpi-total": {
+        "type": "data",
+        "title": "Evaluations",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize Evaluations = count()\n| fields Evaluations",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "singleValue": {
+            "label": "Evaluations",
+            "recordField": "Evaluations",
+            "trend": {
+              "isVisible": false
+            }
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "kpi-failed": {
+        "type": "data",
+        "title": "Failed evaluations",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize Failed = countIf(gen_ai.evaluation.score.label != \"pass\")\n| fields Failed",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "singleValue": {
+            "label": "Failed",
+            "recordField": "Failed",
+            "trend": {
+              "isVisible": false
+            }
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "kpi-score": {
+        "type": "data",
+        "title": "Avg quality score",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value)\n| fields AvgScore",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "singleValue": {
+            "label": "Avg score (0\u20131)",
+            "recordField": "AvgScore",
+            "trend": {
+              "isVisible": false
+            }
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "sec-evals": {
+        "type": "markdown",
+        "content": "## Eval outcomes \u2014 per crew, per evaluator, per role"
+      },
+      "passrate-crew": {
+        "type": "data",
+        "title": "Pass rate by crew",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == \"pass\"), by: {gen_ai.crew}\n| fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)\n| fields gen_ai.crew, PassRate\n| sort PassRate desc",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "chartSettings": {
+            "legend": {
+              "position": "hidden"
+            }
+          },
+          "coloring": {
+            "colorRules": [
+              {
+                "colorMode": "color-palette",
+                "colorPalette": "purple-rain",
+                "comparator": "= *value*",
+                "field": "gen_ai.crew",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "unitsOverrides": [
+            {
+              "baseUnit": "percent",
+              "cascade": null,
+              "decimals": 1,
+              "delimiter": false,
+              "displayUnit": "percent",
+              "identifier": "PassRate",
+              "suffix": "",
+              "unitCategory": "unspecified",
+              "added": 1778586537620
+            }
+          ]
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "score-evaluator": {
+        "type": "data",
+        "title": "Avg score by evaluator",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {gen_ai.evaluation.name}\n| sort AvgScore asc",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "chartSettings": {
+            "legend": {
+              "position": "hidden"
+            }
+          },
+          "coloring": {
+            "colorRules": [
+              {
+                "colorMode": "color-palette",
+                "colorPalette": "purple-rain",
+                "comparator": "= *value*",
+                "field": "gen_ai.evaluation.name",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "passrate-trend-eval": {
+        "type": "data",
+        "title": "Pass rate over time \u2014 by evaluator (regression view)",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == \"pass\", 1.0, else: 0.0)), by: {gen_ai.evaluation.name}",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "chartSettings": {
+            "fieldMapping": {
+              "leftAxisValues": [
+                "PassRate"
+              ],
+              "timestamp": "timeframe"
+            },
+            "legend": {
+              "position": "bottom"
+            },
+            "xAxisLabel": "timeframe",
+            "xAxisScaling": "auto"
+          },
+          "coloring": {
+            "colorRules": [
+              {
+                "colorMode": "color-palette",
+                "colorPalette": "purple-rain",
+                "comparator": "= *value*",
+                "field": "gen_ai.evaluation.name",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "unitsOverrides": [
+            {
+              "baseUnit": "percent",
+              "cascade": null,
+              "decimals": 1,
+              "delimiter": false,
+              "displayUnit": "percent",
+              "identifier": "PassRate",
+              "suffix": "",
+              "unitCategory": "unspecified",
+              "added": 1778586537620
+            }
+          ]
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "passrate-trend-crew": {
+        "type": "data",
+        "title": "Pass rate over time \u2014 by crew",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == \"pass\", 1.0, else: 0.0)), by: {gen_ai.crew}",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "chartSettings": {
+            "fieldMapping": {
+              "leftAxisValues": [
+                "PassRate"
+              ],
+              "timestamp": "timeframe"
+            },
+            "legend": {
+              "position": "bottom"
+            },
+            "xAxisLabel": "timeframe",
+            "xAxisScaling": "auto"
+          },
+          "coloring": {
+            "colorRules": [
+              {
+                "colorMode": "color-palette",
+                "colorPalette": "purple-rain",
+                "comparator": "= *value*",
+                "field": "gen_ai.crew",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "unitsOverrides": [
+            {
+              "baseUnit": "percent",
+              "cascade": null,
+              "decimals": 1,
+              "delimiter": false,
+              "displayUnit": "percent",
+              "identifier": "PassRate",
+              "suffix": "",
+              "unitCategory": "unspecified",
+              "added": 1778586537620
+            }
+          ]
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "trajectory-role": {
+        "type": "data",
+        "title": "Tool-trajectory score by role (agent)",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter gen_ai.evaluation.name == \"tool_trajectory\"\n| filter isNotNull(gen_ai.agent.name)\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {gen_ai.agent.name, gen_ai.crew}\n| sort AvgScore asc",
+        "visualization": "categoricalBarChart",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "chartSettings": {
+            "legend": {
+              "position": "hidden"
+            }
+          },
+          "coloring": {
+            "colorRules": [
+              {
+                "colorMode": "color-palette",
+                "colorPalette": "purple-rain",
+                "comparator": "= *value*",
+                "field": "gen_ai.crew",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "matrix": {
+        "type": "data",
+        "title": "Evaluator \u00d7 crew matrix",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), Total = count(), Passed = countIf(gen_ai.evaluation.score.label == \"pass\"), Failures = countIf(gen_ai.evaluation.score.label != \"pass\"), by: {Crew = gen_ai.crew, Evaluator = gen_ai.evaluation.name}\n| fieldsAdd PassRate = if(Total > 0, (toDouble(Passed) * 100.0) / toDouble(Total), else: 0.0)\n| fields Crew, Evaluator, AvgScore, PassRate, Failures, Total\n| sort Failures desc",
+        "visualization": "table",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "table": {
+            "rowDensity": "comfortable"
+          },
+          "coloring": {
+            "colorRules": [
+              {
+                "colorMode": "custom-color",
+                "comparator": "\u2265",
+                "customColor": "#C4233B",
+                "field": "PassRate",
+                "value": 0,
+                "type": "double"
+              },
+              {
+                "colorMode": "custom-color",
+                "comparator": "\u2265",
+                "customColor": "#ECA440",
+                "field": "PassRate",
+                "value": 80,
+                "type": "double"
+              },
+              {
+                "colorMode": "custom-color",
+                "comparator": "\u2265",
+                "customColor": "#2F6863",
+                "field": "PassRate",
+                "value": 95,
+                "type": "double"
+              }
+            ]
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "sec-rt": {
+        "type": "markdown",
+        "content": "## Runtime correlation \u2014 crew OpenInference spans (`bmad-crew`, `goose`)\nHow the crew *ran* (latency, agent throughput, tokens) next to how well it *scored* above."
+      },
+      "rt-p95": {
+        "type": "data",
+        "title": "Agent latency p95 over time",
+        "query": "fetch spans\n| filter in(service.name, array(\"bmad-crew\", \"goose\"))\n| filter gen_ai.operation.name == \"invoke_agent\"\n| makeTimeseries p95 = percentile(duration, 95), by: {service.name}",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "chartSettings": {
+            "fieldMapping": {
+              "leftAxisValues": [
+                "p95"
+              ],
+              "timestamp": "timeframe"
+            },
+            "legend": {
+              "position": "bottom"
+            },
+            "xAxisLabel": "timeframe",
+            "xAxisScaling": "auto"
+          },
+          "coloring": {
+            "colorRules": [
+              {
+                "colorMode": "color-palette",
+                "colorPalette": "purple-rain",
+                "comparator": "= *value*",
+                "field": "service.name",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "unitsOverrides": []
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "rt-throughput": {
+        "type": "data",
+        "title": "Agent invocations over time",
+        "query": "fetch spans\n| filter in(service.name, array(\"bmad-crew\", \"goose\"))\n| filter gen_ai.operation.name == \"invoke_agent\"\n| makeTimeseries invocations = count(), by: {service.name}",
+        "visualization": "lineChart",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "chartSettings": {
+            "fieldMapping": {
+              "leftAxisValues": [
+                "invocations"
+              ],
+              "timestamp": "timeframe"
+            },
+            "legend": {
+              "position": "bottom"
+            },
+            "xAxisLabel": "timeframe",
+            "xAxisScaling": "auto"
+          },
+          "coloring": {
+            "colorRules": [
+              {
+                "colorMode": "color-palette",
+                "colorPalette": "purple-rain",
+                "comparator": "= *value*",
+                "field": "service.name",
+                "type": "string",
+                "value": ""
+              }
+            ]
+          },
+          "unitsOverrides": []
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "rt-in-tokens": {
+        "type": "data",
+        "title": "Input tokens",
+        "query": "fetch spans\n| filter in(service.name, array(\"bmad-crew\", \"goose\"))\n| summarize InputTokens = sum(gen_ai.usage.input_tokens)\n| fields InputTokens",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "singleValue": {
+            "label": "Input tokens",
+            "recordField": "InputTokens",
+            "trend": {
+              "isVisible": false
+            }
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "rt-out-tokens": {
+        "type": "data",
+        "title": "Output tokens",
+        "query": "fetch spans\n| filter in(service.name, array(\"bmad-crew\", \"goose\"))\n| summarize OutputTokens = sum(gen_ai.usage.output_tokens)\n| fields OutputTokens",
+        "visualization": "singleValue",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "singleValue": {
+            "label": "Output tokens",
+            "recordField": "OutputTokens",
+            "trend": {
+              "isVisible": false
+            }
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "sec-runs": {
+        "type": "markdown",
+        "content": "## Runs & failure triage"
+      },
+      "recent-runs": {
+        "type": "data",
+        "title": "Recent eval runs",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter isNotNull(dt.eval.run_id)\n| summarize Crew = takeAny(gen_ai.crew), Evals = count(), Passed = countIf(gen_ai.evaluation.score.label == \"pass\"), AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = dt.eval.run_id}\n| fieldsAdd PassRate = if(Evals > 0, (toDouble(Passed) * 100.0) / toDouble(Evals), else: 0.0)\n| fields RunId, Crew, Evals, PassRate, AvgScore, LastSeen\n| sort LastSeen desc\n| limit 25",
+        "visualization": "table",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "table": {
+            "rowDensity": "comfortable"
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      },
+      "worst-failures": {
+        "type": "data",
+        "title": "Worst failures (newest first)",
+        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter gen_ai.evaluation.score.label != \"pass\"\n| fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, dt.eval.run_id\n| sort timestamp desc\n| limit 50",
+        "visualization": "table",
+        "visualizationSettings": {
+          "autoSelectVisualization": false,
+          "table": {
+            "rowDensity": "comfortable"
+          }
+        },
+        "querySettings": {
+          "maxResultRecords": 1000,
+          "defaultScanLimitGbytes": 500,
+          "maxResultMegaBytes": 100,
+          "defaultSamplingRatio": 10,
+          "enableSampling": false
+        }
+      }
+    },
+    "layouts": {
+      "banner": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "kpi-passrate": {
+        "x": 0,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "kpi-total": {
+        "x": 6,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "kpi-failed": {
+        "x": 12,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "kpi-score": {
+        "x": 18,
+        "y": 2,
+        "w": 6,
+        "h": 4
+      },
+      "sec-evals": {
+        "x": 0,
+        "y": 6,
+        "w": 24,
+        "h": 1
+      },
+      "passrate-crew": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "score-evaluator": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 7
+      },
+      "passrate-trend-eval": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "passrate-trend-crew": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 7
+      },
+      "trajectory-role": {
+        "x": 0,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "matrix": {
+        "x": 12,
+        "y": 21,
+        "w": 12,
+        "h": 7
+      },
+      "sec-rt": {
+        "x": 0,
+        "y": 28,
+        "w": 24,
+        "h": 1
+      },
+      "rt-p95": {
+        "x": 0,
+        "y": 29,
+        "w": 8,
+        "h": 7
+      },
+      "rt-throughput": {
+        "x": 8,
+        "y": 29,
+        "w": 8,
+        "h": 7
+      },
+      "rt-in-tokens": {
+        "x": 16,
+        "y": 29,
+        "w": 4,
+        "h": 7
+      },
+      "rt-out-tokens": {
+        "x": 20,
+        "y": 29,
+        "w": 4,
+        "h": 7
+      },
+      "sec-runs": {
+        "x": 0,
+        "y": 36,
+        "w": 24,
+        "h": 1
+      },
+      "recent-runs": {
+        "x": 0,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      },
+      "worst-failures": {
+        "x": 12,
+        "y": 37,
+        "w": 12,
+        "h": 8
+      }
+    },
+    "settings": {
+      "gridLayout": {
+        "columnsCount": 24
+      }
+    }
+  }
+}
