@@ -39,26 +39,58 @@ the *same* eval set scores both — only the invocation shape differs.
 ## 1. CrewAI BMAD crew — `POST /kickoff/async`
 
 The developer agent writes real code through the GitHub MCP tool, so set
-`github_repo` to a repo your PAT can create/write (see `crewai/20-secret.example.yaml`
-→ `GITHUB_PERSONAL_ACCESS_TOKEN`). This is what produces the
-`create_repository` → `create_or_update_file` trajectory the gate checks.
+`github_repo` to a **real** repo your PAT can create/write (see
+`crewai/20-secret.example.yaml` → `GITHUB_PERSONAL_ACCESS_TOKEN`). This is what
+produces the `create_repository` → `create_or_update_file` trajectory the gate
+checks. Replace the `GHREPO` value below with your own `owner/name` — leave the
+literal `<...>` out.
+
+First make the service reachable. The `*.svc.cluster.local` DNS only resolves
+**inside** the cluster, so from a laptop port-forward it:
 
 ```bash
-# in-cluster DNS; or `kubectl -n bmad-crew port-forward svc/bmad-crew 8080:80`
-curl -s -X POST http://bmad-crew.bmad-crew.svc.cluster.local/kickoff/async \
+kubectl -n bmad-crew port-forward svc/bmad-crew 8080:80
+# now the API is at http://localhost:8080
+```
+
+### Quick visible test — synchronous `/kickoff` (recommended first run)
+
+`/kickoff` **blocks until the crew finishes** and returns the final QA report in
+the response, so you see the result directly. Best for "does it work?".
+
+```bash
+GHREPO="your-org/status-page-demo"   # a repo your PAT can create/write
+curl -s -X POST http://localhost:8080/kickoff \
   -H 'Content-Type: application/json' \
-  -d '{
-    "project": "Observability Status Page",
-    "brief": "A minimal web status page that shows the up/down state of three services and an incident banner. Keep scope tiny — no authentication provider, no payment, and no multi-region.",
-    "hierarchical": false,
-    "github_repo": "<your-org>/status-page-demo"
-  }'
-# -> {"run_id":"..."}   then:  GET /run/{run_id}/result   (stream: GET /stream/{run_id})
+  -d '{"project":"Observability Status Page","brief":"A minimal web status page that shows the up/down state of three services and an incident banner. Keep scope tiny — no authentication provider, no payment, and no multi-region.","hierarchical":false,"github_repo":"'"$GHREPO"'"}'
+# -> {"project":"...","result":"...the QA report..."}   (takes minutes on local Ollama)
+```
+
+### Async `/kickoff/async` — for the UI / streaming (returns a run_id, no visible work)
+
+> ⚠️ **This is the one that "looks like nothing happens."** `/kickoff/async`
+> returns `{"run_id":"..."}` **immediately** and runs the crew in a **background
+> thread** — the curl prints only the run_id. The crew *is* running; you just have
+> to poll or stream to see it. (Verified: a run started and progressed through
+> `crew_start → analyze_brief → analyst` right after the POST.)
+
+```bash
+RUN_ID=$(curl -s -X POST http://localhost:8080/kickoff/async \
+  -H 'Content-Type: application/json' \
+  -d '{"project":"Observability Status Page","brief":"A minimal web status page that shows the up/down state of three services and an incident banner. Keep scope tiny — no authentication provider, no payment, and no multi-region.","hierarchical":false,"github_repo":"your-org/status-page-demo"}' \
+  | python3 -c 'import json,sys;print(json.load(sys.stdin)["run_id"])')
+echo "run_id=$RUN_ID"
+
+# watch it live (SSE):
+curl -N http://localhost:8080/stream/$RUN_ID
+# or poll the non-streaming fallback until "final" appears:
+curl -s http://localhost:8080/run/$RUN_ID/result
 ```
 
 Request fields (`KickoffRequest`): `project`, `brief`, `hierarchical` (default
 `false` = sequential analyst→pm→ux→po→architect→sm→dev→qa), `github_repo` (empty =
-dev writes to `./output/` instead and the trajectory check won't match).
+dev writes to `./output/` instead and the trajectory check won't match — the crew
+still runs either way).
 
 ## 2. Goose BMAD crew — `goose run --recipe … --params goal=…`
 
