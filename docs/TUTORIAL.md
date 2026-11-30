@@ -234,6 +234,39 @@ message found"*. Confirm with `POST /api/convert` before committing a fixture.
 **Because both crews expose the same five BMAD roles, the same eval set scores
 both** — the point of standardizing on OpenInference / `gen_ai.*`.
 
+#### Same scores over REST (for your own tooling)
+
+The CLI gate above wraps the same in-process evaluator exposed on the running
+`agentevals serve`. To score from your own tooling, `POST` the trace + eval set
+to **`/api/evaluate/json`** (JSON body; the multipart `POST /api/evaluate` is the
+file-upload variant). No model key is needed — both metrics are code-based.
+
+```bash
+# scripts/rest-evaluate.sh — body = {traces, evalSet, config:{evaluators:[…]}}
+jq -n \
+  --slurpfile t traces/bmad-status-page.trace.json \
+  --slurpfile e eval-sets/bmad-status-page.eval-set.json \
+  '{traces:$t[0], evalSet:$e[0], config:{evaluators:[
+      {type:"builtin",name:"tool_trajectory_avg_score",threshold:0.7,trajectoryMatchType:"any_order"},
+      {type:"builtin",name:"response_match_score",threshold:0.3}]}}' \
+| curl -s -X POST http://agentevals:8001/api/evaluate/json \
+       -H 'Content-Type: application/json' -d @- \
+| jq '.data.traceResults[].metricResults[] | {name:.metricName, score, status:.evalStatus}'
+```
+```json
+{ "name": "tool_trajectory_avg_score", "score": 1.0,                "status": "PASSED" }
+{ "name": "response_match_score",      "score": 0.863157894736842, "status": "PASSED" }
+```
+
+Same scores as the CLI PASS run (trace `3e289017fe03ffd7`, 1 invocation). Swap in
+the batch fixtures for the failing run (`…-batch.trace.json` / `…-batch.eval-set.json`)
+→ `tool_trajectory_avg_score 0.4118 FAILED`, `response_match_score 0.6017 PASSED`.
+The convenience wrapper [`scripts/rest-evaluate.sh`](../scripts/rest-evaluate.sh)
+takes `TRACE EVAL_SET BASE_URL` arguments.
+
+> The response shape is `.data.traceResults[].metricResults[]` with fields
+> `metricName` / `score` / `evalStatus` — not a top-level `.metrics[]`.
+
 ### 5b. Online — Phoenix
 
 Phoenix auto-ingests the live crew traces (via the collector fan-out). In the
