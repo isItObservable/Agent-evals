@@ -95,7 +95,7 @@ place("banner", md(
     "# Agent Evaluation Observability — Goose vs CrewAI BMAD\n"
     "Eval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as "
     "`gen_ai.evaluation.result` bizevents, correlated with the crews' OpenInference runtime spans. "
-    "Part of the agent-evals episode (ISI-5563 / WS3)."), 0, 0, 24, 2)
+    "Part of the agent-evals episode."), 0, 0, 24, 2)
 
 # ---- KPI row ----
 place("kpi-passrate", data("Overall pass rate",

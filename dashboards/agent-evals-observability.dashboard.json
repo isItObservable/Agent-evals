@@ -36,7 +36,7 @@
     "tiles": {
       "banner": {
         "type": "markdown",
-        "content": "# Agent Evaluation Observability \u2014 Goose vs CrewAI BMAD\nEval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` bizevents, correlated with the crews' OpenInference runtime spans. Part of the agent-evals episode (ISI-5563 / WS3)."
+        "content": "# Agent Evaluation Observability \u2014 Goose vs CrewAI BMAD\nEval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` bizevents, correlated with the crews' OpenInference runtime spans. Part of the agent-evals episode."
       },
       "kpi-passrate": {
         "type": "data",

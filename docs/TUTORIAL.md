@@ -270,7 +270,7 @@ routes to land them:
    DeepEval in a small eval service that writes scores **directly** as OTel
    metrics/attributes, fanned out to both Phoenix and Dynatrace.
 
-Build the dashboard (WS3) on these signals: eval score over time per agent/role,
+Build the dashboard on these signals: eval score over time per agent/role,
 tool-call accuracy trend, hallucination rate, goal-completion %, eval
 cost/latency, pass/fail gate history — **correlated on the same traces as system
 health**. One pane: *right thing × healthy system*.

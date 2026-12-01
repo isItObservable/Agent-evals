@@ -1,6 +1,6 @@
 # -----------------------------------------------------------------------------
 # Arize Phoenix — self-hosted OpenInference-native trace backend + eval engine.
-# Selected in WS1 as the online-evaluation hero for this episode.
+# The online-evaluation hero for this episode.
 #
 # Ports:
 #   6006 -> web UI *and* OTLP/HTTP trace collector at /v1/traces (PHOENIX_PORT)
