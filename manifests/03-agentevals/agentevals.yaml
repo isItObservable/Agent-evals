@@ -1,6 +1,6 @@
 # -----------------------------------------------------------------------------
 # agentevals (agentevals-dev / aevals.ai) — OTel-native trace-scoring tool.
-# Selected in WS1 as the offline / CI-gate hero. The container's default command
+# The offline / CI-gate hero. The container's default command
 # is `agentevals serve`, which ALSO runs a live OTLP receiver, so we can fan the
 # crews' traces here for on-demand scoring in the UI in addition to CI runs.
 #

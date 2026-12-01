@@ -110,7 +110,7 @@ content:
     banner:
       content: '# Agent Evaluation Observability — Goose vs CrewAI BMAD
 
-        Eval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` bizevents, correlated with the crews'' OpenInference runtime spans. Part of the agent-evals episode (ISI-5563 / WS3).'
+        Eval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` bizevents, correlated with the crews'' OpenInference runtime spans. Part of the agent-evals episode.'
       type: markdown
     kpi-failed:
       query: 'fetch bizevents
