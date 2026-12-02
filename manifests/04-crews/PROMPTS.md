@@ -135,9 +135,16 @@ one eval set, one exit code.
 ## Recording the trace for the offline gate
 
 After either crew finishes, pull its recorded trace from the agentevals service and
-score it (no cluster ingress needed — scoring is offline/file-based):
+score it (no cluster ingress needed — scoring is offline/file-based).
+
+agentevals is a ClusterIP Service, so port-forward it before fetching the trace (its
+`*.svc.cluster.local` name does not resolve from your laptop, and the `agentevals`
+CLI below needs the trace saved as a **local** file):
 
 ```bash
+kubectl -n agent-evals port-forward svc/agentevals 8001:8001 &
+AGENTEVALS_URL="http://localhost:8001"
+
 curl -s "$AGENTEVALS_URL/api/sessions/$RUN_ID/trace" -o traces/bmad-status-page.trace.json
 agentevals run traces/bmad-status-page.trace.json \
   --eval-set eval-sets/bmad-status-page.eval-set.json \

@@ -73,20 +73,17 @@ kubectl apply -f manifests/02-collector/otel-collector-fanout.yaml
 kubectl -n observability rollout status deploy/otel-gateway-collector
 ```
 
-Smoke-test the whole path with a synthetic OpenInference span:
+Smoke-test the whole path with a synthetic OpenInference span. The collector is a
+ClusterIP Service, so its `*.svc.cluster.local` name only resolves **inside** the
+cluster — send the span from a throwaway in-cluster pod (which has cluster DNS)
+rather than `curl`-ing from your laptop:
 
 ```bash
-cat > /tmp/smoke.json <<'JSON'
-{"resourceSpans":[{"resource":{"attributes":[
-  {"key":"service.name","value":{"stringValue":"agent-evals-smoketest"}},
-  {"key":"agentevals.session_name","value":{"stringValue":"smoke"}}]},
- "scopeSpans":[{"spans":[{
-  "traceId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","spanId":"bbbbbbbbbbbbbbbb",
-  "name":"agent.reply","kind":1,"startTimeUnixNano":"1","endTimeUnixNano":"2",
-  "attributes":[{"key":"openinference.span.kind","value":{"stringValue":"AGENT"}}]}]}]}]}
-JSON
-curl -s -X POST -H 'Content-Type: application/json' \
-  http://<collector>:4318/v1/traces --data @/tmp/smoke.json
+kubectl run tmp-smoke --rm -i --restart=Never --image=busybox -- \
+  wget -q -O- \
+    --header='Content-Type: application/json' \
+    --post-data='{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"agent-evals-smoketest"}},{"key":"agentevals.session_name","value":{"stringValue":"smoke"}}]},"scopeSpans":[{"spans":[{"traceId":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","spanId":"bbbbbbbbbbbbbbbb","name":"agent.reply","kind":1,"startTimeUnixNano":"1","endTimeUnixNano":"2","attributes":[{"key":"openinference.span.kind","value":{"stringValue":"AGENT"}}]}]}]}]}' \
+    http://otel-gateway-collector.observability.svc.cluster.local:4318/v1/traces
 ```
 
 The span should appear in Phoenix (`default` project) **and** agentevals
@@ -104,12 +101,15 @@ env and commands.
 - **CrewAI BMAD crew** — https://github.com/isItObservable/CrewAI
   (`ghcr.io/isitobservable/bmad-crew:1.0.0`)
 
-Kick off a CrewAI run:
+Kick off a CrewAI run. The crew is a ClusterIP Service, so hit it from a throwaway
+in-cluster pod (its `*.svc.cluster.local` name does not resolve from your laptop):
 
 ```bash
-curl -s -X POST http://<bmad-crew-svc>/kickoff/async \
-  -H 'Content-Type: application/json' \
-  -d '{"project":"Observability Status Page","brief":"A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.","hierarchical":false}'
+kubectl run tmp-kickoff --rm -i --restart=Never --image=busybox -- \
+  wget -q -O- \
+    --header='Content-Type: application/json' \
+    --post-data='{"project":"Observability Status Page","brief":"A minimal web status page that shows up/down state of three services and an incident banner. Keep scope tiny.","hierarchical":false}' \
+    http://bmad-crew.bmad-crew.svc.cluster.local/kickoff/async
 ```
 
 Within seconds you will see real agent spans in Phoenix — `invoke_agent ...`,
@@ -217,12 +217,21 @@ GitHub scaffolding that the text-similarity metric misses. Raise the
 > with `POST /api/convert` (multipart `trace_files=@trace.json`) before scoring.
 
 **Export your own trace:** agentevals auto-ingests live crew spans on its OTLP
-receiver (fanned from the collector). List sessions and pull one as OTLP-JSON:
+receiver (fanned from the collector). The agentevals UI is a ClusterIP Service, so
+query it from a throwaway in-cluster pod (its `*.svc.cluster.local` name does not
+resolve from your laptop). List sessions and pull one as OTLP-JSON:
 
 ```bash
-curl -s http://<agentevals>:8001/api/streaming/sessions        # find sessionId
-curl -s -X POST http://<agentevals>:8001/api/streaming/get-trace \
-  -H 'Content-Type: application/json' -d '{"session_id":"<sessionId>"}'
+# find a sessionId:
+kubectl run tmp-sessions --rm -i --restart=Never --image=busybox -- \
+  wget -q -O- http://agentevals.agent-evals.svc.cluster.local:8001/api/streaming/sessions
+
+# pull that session's trace:
+kubectl run tmp-trace --rm -i --restart=Never --image=busybox -- \
+  wget -q -O- \
+    --header='Content-Type: application/json' \
+    --post-data='{"session_id":"<sessionId>"}' \
+    http://agentevals.agent-evals.svc.cluster.local:8001/api/streaming/get-trace
 ```
 
 For the converter to build invocations, the crew spans must carry
