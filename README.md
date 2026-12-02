@@ -260,13 +260,20 @@ kubectl apply -f manifests/02-collector/otel-collector-fanout.yaml
 ### Step 6: Deploy and run the two crews
 **Goal:** Deploy the Goose + CrewAI BMAD crews, each exporting OTLP to the gateway collector. See [`manifests/04-crews/README.md`](manifests/04-crews/README.md).
 
-Both point `OTEL_EXPORTER_OTLP_ENDPOINT` at `http://otel-gateway-collector.observability.svc.cluster.local:4318`. Kick off a run on the CrewAI crew to produce eval-able traces:
+Both point `OTEL_EXPORTER_OTLP_ENDPOINT` at `http://otel-gateway-collector.observability.svc.cluster.local:4318`. Kick off a run on the CrewAI crew to produce eval-able traces.
+
+The crew is a **ClusterIP** Service, so its `*.svc.cluster.local` name only resolves **inside** the cluster — a `curl` from your laptop can't reach it. Send the request from a throwaway in-cluster pod, which has cluster DNS:
 
 ```bash
-curl -s -X POST http://<bmad-crew-svc>:8000/kickoff/async \
-  -H 'Content-Type: application/json' \
-  -d '{"project":"Observability Status Page","brief":"A minimal web status page ...","hierarchical":false}'
+kubectl run tmp-kickoff --rm -i --restart=Never --image=busybox -- \
+  wget -q -O- \
+    --header='Content-Type: application/json' \
+    --post-data='{"project":"Observability Status Page","brief":"A minimal web status page that shows the up/down state of three services and an incident banner. Keep scope tiny.","hierarchical":false}' \
+    http://bmad-crew.bmad-crew.svc.cluster.local/kickoff/async
+# -> {"run_id":"..."}
 ```
+
+(Prefer to drive it from your laptop? `kubectl -n bmad-crew port-forward svc/bmad-crew 8080:80` and hit `http://localhost:8080` instead — see [`manifests/04-crews/PROMPTS.md`](manifests/04-crews/PROMPTS.md).)
 
 ### Step 7: Evaluate
 **Goal:** Score the crew run two ways off the same traces.
