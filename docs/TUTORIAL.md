@@ -131,13 +131,16 @@ set headless in CI.
 > **Record as you go.** Each numbered step below is one on-screen action — take a
 > screenshot at each one; those become the figures in the write-up / video.
 
-> **What's verified here.** The CrewAI span and attribute names below are taken
-> from the **live `bmad-crew` traces in Dynatrace** — `chat qwen3.6` model spans,
-> `invoke_agent <flow-method>` turns, and BMAD personas on `gen_ai.agent.name`.
-> **Goose is not currently reporting telemetry to this stack** (no Goose service
-> appears in Dynatrace), so the Goose steps are written from the shared
-> OpenInference / `gen_ai.*` convention rather than from observed Goose traces —
-> see the Goose note in 5b before you rely on them.
+> **What's verified here.** Every span/attribute name below was read from **live
+> traces in Dynatrace**, for both crews:
+> - **CrewAI** (`service.name = bmad-crew`): `chat qwen3.6` model spans,
+>   `invoke_agent <flow-method>` turns, BMAD personas on `gen_ai.agent.name`.
+> - **Goose** (`service.name = goose-<role>`, e.g. `goose-conductor`): `chat` and
+>   `stream_response_from_provider` model spans (`gen_ai.operation.name=chat`,
+>   model `qwen3.6`), `execute_tool` tool spans (`gen_ai.operation.name=execute_tool`),
+>   and `reply` (`gen_ai.operation.name=invoke_agent`). **Goose carries model +
+>   token usage but *not* message bodies** — see the Goose note in 5b — so Goose
+>   is scored by structural/token metrics, not content judges, until that is fixed.
 
 ### 5a. Create an evaluation in the Phoenix UI (online)
 
@@ -213,12 +216,18 @@ The moves map one-for-one onto the agentevals UI:
 1. **Find the live sessions.** The landing view lists the **sessions** the OTLP
    receiver has auto-ingested (fanned from the same collector) — this is the
    agentevals equivalent of Phoenix's span table. One session = one crew trace.
-   In this stack the live sessions are the **`bmad-crew`** (CrewAI) traces.
-   **Goose is not emitting to this stack today** (it has no service in
-   Dynatrace), so you will only see Goose sessions here once Goose is deployed
-   with OpenTelemetry on and `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`
-   (see the content note below); the steps are identical because both speak the
-   same `gen_ai.*` convention.
+   Two shapes show up, and they differ — know which you picked:
+   - **CrewAI** — one service, `bmad-crew`; LLM spans `chat qwen3.6`, agent turns
+     `invoke_agent <flow-method>`, role on `gen_ai.agent.name` (BMAD personas).
+   - **Goose** — **one service per role** (`goose-conductor`, `goose-researcher`,
+     `goose-planner`, `goose-executor`, `goose-reviewer`), split by
+     `OTEL_SERVICE_NAME`; `gen_ai.agent.name` is **not** set, so filter Goose by
+     `service.name`. LLM spans are `chat` and `stream_response_from_provider`
+     (`gen_ai.operation.name=chat`), tool calls are `execute_tool`
+     (`gen_ai.operation.name=execute_tool`), and the agent reply is `reply`
+     (`gen_ai.operation.name=invoke_agent`). A single-task run may show only the
+     `goose-conductor` service if the conductor completes the work itself instead
+     of dispatching the ACP sub-agents.
 2. **Select sessions → build an eval set.** Tick the sessions you want to score
    and **Create eval set** — the agentevals equivalent of "Add to Dataset". It
    converts the spans into ADK invocations (`conversation[]` of
@@ -239,16 +248,28 @@ The moves map one-for-one onto the agentevals UI:
    eval set. That saved eval set is precisely what the headless CI gate in 5c
    consumes — the hand-built eval becomes the automated one.
 
-> **Message content & redaction.** Content-based judges (hallucination, goal
-> completion, `response_match_score`, `final_response_match_v2`) need the message
-> bodies (`gen_ai.input.messages` / `gen_ai.output.messages`) on the spans. This
-> pipeline keeps spans **full-fidelity** — no `redaction` processor on the traces
-> pipeline — so those judges work directly in both UIs. (Goose only populates
-> message bodies when `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`.)
-> If you *re-introduce* a redaction processor to strip bodies for privacy,
-> content judges warn *"GenAI spans but missing message content"*; in that case
-> either (a) add a parallel **un-redacted** branch that exports only to the eval
-> backends (never to Grail), or (b) fall back to the structural
+> **Message content differs by crew — check before you pick a content judge.**
+> Content-based judges (hallucination, goal completion, `response_match_score`,
+> `final_response_match_v2`) need the message bodies
+> (`gen_ai.input.messages` / `gen_ai.output.messages`) on the spans; structural
+> and token metrics (`tool_trajectory_avg_score`, token usage) do not.
+> - **CrewAI** keeps spans **full-fidelity** — no `redaction` processor on the
+>   traces pipeline — so `bmad-crew` spans carry real
+>   `gen_ai.input.messages` / `gen_ai.output.messages` and content judges work
+>   directly.
+> - **Goose** (verified on the live `goose-conductor` traces) emits
+>   `gen_ai.request.model` and `gen_ai.usage.input_tokens`/`output_tokens` but
+>   **no message bodies** — even with
+>   `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true` set, the standard
+>   `gen_ai.*.messages` keys come through empty in goose v1.61. So on Goose today,
+>   use the **structural `tool_trajectory_avg_score`** (and the per-role
+>   `execute_tool` spans) rather than content judges, or reconstruct intent from
+>   the `execute_tool` arguments. (Tracking the content-capture gap separately.)
+>
+> If you *re-introduce* a redaction processor on the CrewAI side to strip bodies
+> for privacy, content judges warn *"GenAI spans but missing message content"*; in
+> that case either (a) add a parallel **un-redacted** branch that exports only to
+> the eval backends (never to Grail), or (b) fall back to the structural
 > `tool_trajectory_avg_score`, which needs no bodies.
 
 ### 5c. Automate it — the offline CI gate (agentevals CLI)
@@ -431,7 +452,9 @@ all read the message bodies.)
 **Because both crews speak the same OpenInference / `gen_ai.*` convention, one
 eval set scores either** — the live CrewAI crew carries its BMAD personas on
 `gen_ai.agent.name` (Product Manager, Solution Architect, Senior Software
-Engineer, …), and Goose scores the same way once it reports telemetry.
+Engineer, …), and Goose (now live too) is scored per `service.name`
+(`goose-conductor`, …) with the structural `tool_trajectory_avg_score` over its
+`execute_tool` spans until Goose message-body capture is fixed.
 
 ---
 
