@@ -1,0 +1,8 @@
+# Pinned so the CronJob is reproducible. arize-phoenix bundles the client
+# (phoenix.Client, SpanEvaluations); arize-phoenix-evals provides llm_classify
+# + OpenAIModel. openai is the transport OpenAIModel uses to reach the
+# OpenAI-compatible judge endpoint (Ollama's /v1, or any cloud model).
+arize-phoenix==20.19.0
+arize-phoenix-evals==0.20.6
+openai==1.59.6
+pandas==2.2.3

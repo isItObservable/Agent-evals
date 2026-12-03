@@ -1,0 +1,33 @@
+# Optional LLM-as-judge config for agentevals — the SAME three evaluations we
+# run online in Phoenix, expressed for the offline/agentevals side so both
+# products score the crew on matching criteria.
+#
+#   Phoenix evaluator      ->  agentevals metric
+#   ---------------------      ----------------------------
+#   tool_call_accuracy     ->  tool_trajectory_avg_score   (code, structural — keyless)
+#   hallucination          ->  hallucinations_v1           (LLM-as-judge)
+#   goal_completion        ->  final_response_match_v2     (LLM-as-judge vs golden)
+#
+# The default eval_config.yaml ships the two KEYLESS code metrics so the CI gate
+# runs with zero model keys. This file adds the two LLM-judge metrics for full
+# parity with the Phoenix "three evaluations" beat. It needs a judge model, so
+# point it at the same keyless in-cluster Ollama the crews use:
+#
+#   OLLAMA_API_BASE=http://<ollama-host>:11434 \
+#   agentevals run traces/bmad-status-page.trace.json \
+#     --eval-set eval-sets/bmad-status-page.eval-set.json \
+#     --config   eval-sets/eval_config.llm-judge.yaml \
+#     --judge-model ollama/qwen3.6
+#
+# (Use eval_config.yaml instead when you want the gate to stay keyless.)
+evaluators:
+  - name: tool_trajectory_avg_score     # ~ tool_call_accuracy
+    type: builtin
+    threshold: 0.7
+    trajectoryMatchType: any_order
+  - name: hallucinations_v1             # ~ hallucination (needs --judge-model)
+    type: builtin
+    threshold: 0.5
+  - name: final_response_match_v2       # ~ goal_completion (needs --judge-model)
+    type: builtin
+    threshold: 0.6
