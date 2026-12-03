@@ -1,0 +1,90 @@
+# -----------------------------------------------------------------------------
+# Phoenix online evaluations — deploy the three LLM-as-judge evaluators.
+#
+# This CronJob runs evaluators/phoenix/run_evals.py every 5 minutes: it pulls
+# the crew spans Phoenix ingested recently, scores each with the three rubrics
+# in evaluators/phoenix/templates.py (tool_call_accuracy, hallucination,
+# goal_completion), and writes the verdicts back as span annotations — exactly
+# the "we prepared three evaluations in Phoenix" beat from the episode.
+#
+# The runner + rubrics are mounted from a ConfigMap built straight from the repo
+# (no image to build), so this is `kubectl apply`-able after one create:
+#
+#   kubectl -n agent-evals create configmap phoenix-evaluators \
+#     --from-file=evaluators/phoenix/run_evals.py \
+#     --from-file=evaluators/phoenix/templates.py \
+#     --from-file=evaluators/phoenix/requirements.txt
+#   kubectl apply -f manifests/01-phoenix/phoenix-evaluators.yaml
+#
+# EDIT before applying: point the judge at your keyless in-cluster Ollama (the
+# same host the crews use) by setting OPENAI_BASE_URL below. For a one-shot run
+# instead of the schedule: `kubectl -n agent-evals create job --from=cronjob/phoenix-evaluators run-now`.
+# -----------------------------------------------------------------------------
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: phoenix-evaluators
+  namespace: agent-evals
+  labels:
+    app.kubernetes.io/name: phoenix-evaluators
+    app.kubernetes.io/part-of: agent-evals
+spec:
+  schedule: "*/5 * * * *"          # every 5 minutes — score freshly-ingested spans
+  concurrencyPolicy: Forbid        # one scoring pass at a time
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      ttlSecondsAfterFinished: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: phoenix-evaluators
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            fsGroup: 1000
+            seccompProfile: { type: RuntimeDefault }
+          containers:
+            - name: evaluators
+              image: python:3.12-slim
+              workingDir: /app
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -e
+                  pip install --quiet --no-cache-dir --target /tmp/pydeps -r requirements.txt
+                  PYTHONPATH=/tmp/pydeps:/app python run_evals.py
+              env:
+                - name: PHOENIX_ENDPOINT
+                  value: "http://phoenix.agent-evals.svc.cluster.local:6006"
+                - name: PHOENIX_PROJECT
+                  value: "default"
+                - name: LOOKBACK_MINUTES
+                  value: "15"
+                # --- judge model: keyless in-cluster Ollama (same host as the crews) ---
+                - name: OPENAI_BASE_URL
+                  value: "http://<YOUR-OLLAMA-HOST>:11434/v1"   # <- EDIT (e.g. http://ollama.ollama.svc.cluster.local:11434/v1)
+                - name: OPENAI_API_KEY
+                  value: "ollama"                                # any non-empty string for Ollama
+                - name: JUDGE_MODEL
+                  value: "qwen3.6"
+                - name: HOME
+                  value: "/tmp"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: false
+                capabilities: { drop: ["ALL"] }
+              resources:
+                requests: { cpu: 100m, memory: 256Mi }
+                limits:   { cpu: "1",  memory: 1Gi }
+              volumeMounts:
+                - name: code
+                  mountPath: /app
+          volumes:
+            - name: code
+              configMap:
+                name: phoenix-evaluators
