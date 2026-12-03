@@ -10,7 +10,7 @@ Sections:
 2. [Deploy the evaluation products](#2-deploy-the-evaluation-products)
 3. [Fan out the collector](#3-fan-out-the-collector)
 4. [Deploy and run the two crews](#4-deploy-and-run-the-two-crews)
-5. [Evaluate — online (Phoenix) and offline (agentevals)](#5-evaluate)
+5. [Evaluate — create an eval in the UI (Phoenix & agentevals), then automate it](#5-evaluate)
 6. [Observe the eval itself in Grail / Dynatrace](#6-observe-the-eval)
 
 ---
@@ -120,9 +120,120 @@ Within seconds you will see real agent spans in Phoenix — `invoke_agent ...`,
 
 ## 5. Evaluate
 
-### 5a. Offline / CI gate — agentevals
+The goal of this section is to **create an evaluation yourself, by hand, in the
+UI** — not to run a script. You do it twice: once in Phoenix, once in
+agentevals. Both follow the same five moves: **pick the spans/sessions you care
+about → curate them into a dataset/eval set → point the judge model at the
+in-cluster Ollama (`qwen3.6`, no cloud key) → test the judge on a sample → save
+it.** Once you trust the eval you built here, section 5c runs that *same* eval
+set headless in CI.
 
-The gate scores a **recorded** crew trace against a **golden eval set** with no
+> **Record as you go.** Each numbered step below is one on-screen action — take a
+> screenshot at each one; those become the figures in the write-up / video.
+
+### 5a. Create an evaluation in the Phoenix UI (online)
+
+Phoenix is a ClusterIP Service, so port-forward it first, then open the UI in
+your browser:
+
+```bash
+kubectl -n agent-evals port-forward svc/phoenix 6006:6006
+# then open http://localhost:6006
+```
+
+1. **Find the crew spans.** Top nav → **Projects** → open the **`default`**
+   project. Both crews fan into this one project (via the collector). You are
+   looking at the live span table.
+2. **Narrow to the spans you want to judge.** Use the filter bar. For the CrewAI
+   crew (`service.name = bmad-crew`) the model calls are named **`chat qwen3.6`**
+   and the agent turns **`invoke_agent developer`** / **`invoke_agent pm`**; for
+   Goose the names differ but the `gen_ai.*` attributes are the same. Useful
+   filters: `span_kind == 'LLM'` (keep the model calls), or
+   `attributes['gen_ai.agent.name'] == 'developer'` (one role). The point is to
+   hand the judge a clean, comparable set — not every span in the project.
+3. **Curate them into a dataset.** Tick the spans you want, then
+   **Add to Dataset** → *new dataset*, e.g. `bmad-crew-llm-calls`. Phoenix maps
+   each span's `gen_ai.input.messages` → the example **`input`** column and
+   `gen_ai.output.messages` → **`output`** — the two columns the judge will read.
+4. **Open the dataset.** Top nav → **Datasets** → open
+   `bmad-crew-llm-calls`. You now see one **example** per span. When you test in
+   step 7, run against a **random sample** of these examples first rather than
+   the whole set — faster to iterate, and it stops you overfitting the judge
+   prompt to the first row.
+5. **Point the judge at the in-cluster Ollama (no key needed).** The demo stack
+   ships with **no cloud model keys**, so the judge must be the same keyless
+   Ollama the crews already use. Phoenix 20.x has **Ollama** as a first-class
+   provider. In **Settings → Model Providers** (or inline in the Playground model
+   picker) choose provider **Ollama**, set **Base URL** to
+   `http://<ollama-host>:11434`, and model **`qwen3.6`**. Leave the API key
+   blank.
+6. **Author the evaluation (LLM-as-judge).** Open the dataset in the
+   **Playground** (or **Experiments → New**) with the Ollama/`qwen3.6` model
+   selected. Write the judge prompt — e.g. *tool-call accuracy*, *hallucination*,
+   or *goal completion* — referencing the `{input}` and `{output}` columns and
+   asking the model to emit a **label** (`correct` / `incorrect`) **plus a short
+   explanation**. (For purely structural checks Phoenix also ships keyless **code
+   evaluators** — `exact_match`, `contains`, `regex`, `levenshtein_distance`,
+   `json_distance` — that need no model at all.)
+7. **Test it on a sample.** Run the judge over the random sample from step 4.
+   Read the label **and** the explanation each example gets back. Tune the prompt
+   until the judge agrees with your own read of those few rows — this is the step
+   that actually teaches you to write an eval.
+8. **Save & run the full set.** Save the prompt, then run it across the whole
+   dataset as an **experiment**. Scores attach to the examples as **annotations**
+   (label + score + explanation), and you can promote the same prompt to an
+   **online evaluator** so Phoenix auto-scores new incoming crew spans.
+
+### 5b. Create an evaluation in the agentevals UI (same principle)
+
+```bash
+kubectl -n agent-evals port-forward svc/agentevals 8001:8001
+# then open http://localhost:8001
+```
+
+The moves map one-for-one onto the agentevals UI:
+
+1. **Find the live sessions.** The landing view lists the **sessions** the OTLP
+   receiver has auto-ingested (fanned from the same collector) — this is the
+   agentevals equivalent of Phoenix's span table. One session = one crew trace
+   (`bmad-crew` for CrewAI, the Goose service for Goose).
+2. **Select sessions → build an eval set.** Tick the sessions you want to score
+   and **Create eval set** — the agentevals equivalent of "Add to Dataset". It
+   converts the spans into ADK invocations (`conversation[]` of
+   `user_content` / `final_response` / `tool_uses`).
+3. **Pick your metrics.** Choose from the metric catalog. Keyless (code) metrics:
+   **`tool_trajectory_avg_score`** (structural tool-call match) and
+   **`response_match_score`** (ROUGE overlap). LLM-judge metrics:
+   **`final_response_match_v2`** and **`hallucinations_v1`**.
+4. **Point the judge at the in-cluster Ollama.** `GET /api/config` shows
+   `google / anthropic / openai: false` — again, no cloud keys. For the LLM-judge
+   metrics, set the **judge model** to `ollama/qwen3.6` against
+   `http://<ollama-host>:11434` — the same model the crews run on. The code
+   metrics need no model.
+5. **Test / evaluate.** Run the evaluation and watch per-invocation results
+   stream in. **Randomize / sample** a handful of sessions first, exactly as in
+   Phoenix, before scoring the whole batch.
+6. **Save the eval set.** Review the per-invocation scores, then **save** the
+   eval set. That saved eval set is precisely what the headless CI gate in 5c
+   consumes — the hand-built eval becomes the automated one.
+
+> **Message content & redaction.** Content-based judges (hallucination, goal
+> completion, `response_match_score`, `final_response_match_v2`) need the message
+> bodies (`gen_ai.input.messages` / `gen_ai.output.messages`) on the spans. This
+> pipeline keeps spans **full-fidelity** — no `redaction` processor on the traces
+> pipeline — so those judges work directly in both UIs. (Goose only populates
+> message bodies when `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`.)
+> If you *re-introduce* a redaction processor to strip bodies for privacy,
+> content judges warn *"GenAI spans but missing message content"*; in that case
+> either (a) add a parallel **un-redacted** branch that exports only to the eval
+> backends (never to Grail), or (b) fall back to the structural
+> `tool_trajectory_avg_score`, which needs no bodies.
+
+### 5c. Automate it — the offline CI gate (agentevals CLI)
+
+Once you trust the eval set you built and saved in 5b, run that *same* eval set
+headless so it gates every build. The gate scores a **recorded** crew trace
+against a **golden eval set** with no
 agent re-run and no token burn, and fails the build (non-zero exit) if decision
 quality regresses. Two fixtures ship in this repo:
 
@@ -242,24 +353,6 @@ message found"*. Confirm with `POST /api/convert` before committing a fixture.
 
 **Because both crews expose the same five BMAD roles, the same eval set scores
 both** — the point of standardizing on OpenInference / `gen_ai.*`.
-
-### 5b. Online — Phoenix
-
-Phoenix auto-ingests the live crew traces (via the collector fan-out). In the
-Phoenix UI (`:6006`) configure **server-side evaluators** — tool-call accuracy,
-hallucination, goal completion — to auto-score incoming spans. Results attach to
-spans as annotations (label + score + explanation).
-
-> **Message content & redaction:** content-based judges (hallucination, goal
-> completion, `response_match_score`) need the message bodies (`input` /
-> `output` / `user_message`) on the spans. This pipeline keeps spans
-> **full-fidelity** — no `redaction` processor on the traces pipeline — so those
-> judges work directly and the exported fixtures carry real `gen_ai.input.messages`
-> / `gen_ai.output.messages`. If you *re-introduce* a redaction processor to
-> strip bodies for privacy, content judges will warn *"GenAI spans but missing
-> message content"*; in that case either (a) add a parallel **un-redacted**
-> branch that exports only to the eval backends (never to Grail), or (b) fall
-> back to the structural `tool_trajectory_avg_score`, which needs no bodies.
 
 ---
 
