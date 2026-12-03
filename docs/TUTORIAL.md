@@ -131,6 +131,14 @@ set headless in CI.
 > **Record as you go.** Each numbered step below is one on-screen action — take a
 > screenshot at each one; those become the figures in the write-up / video.
 
+> **What's verified here.** The CrewAI span and attribute names below are taken
+> from the **live `bmad-crew` traces in Dynatrace** — `chat qwen3.6` model spans,
+> `invoke_agent <flow-method>` turns, and BMAD personas on `gen_ai.agent.name`.
+> **Goose is not currently reporting telemetry to this stack** (no Goose service
+> appears in Dynatrace), so the Goose steps are written from the shared
+> OpenInference / `gen_ai.*` convention rather than from observed Goose traces —
+> see the Goose note in 5b before you rely on them.
+
 ### 5a. Create an evaluation in the Phoenix UI (online)
 
 Phoenix is a ClusterIP Service, so port-forward it first, then open the UI in
@@ -146,11 +154,20 @@ kubectl -n agent-evals port-forward svc/phoenix 6006:6006
    looking at the live span table.
 2. **Narrow to the spans you want to judge.** Use the filter bar. For the CrewAI
    crew (`service.name = bmad-crew`) the model calls are named **`chat qwen3.6`**
-   and the agent turns **`invoke_agent developer`** / **`invoke_agent pm`**; for
-   Goose the names differ but the `gen_ai.*` attributes are the same. Useful
-   filters: `span_kind == 'LLM'` (keep the model calls), or
-   `attributes['gen_ai.agent.name'] == 'developer'` (one role). The point is to
-   hand the judge a clean, comparable set — not every span in the project.
+   and the agent turns are **`invoke_agent <flow-method>`** — the span name is the
+   CrewAI flow step, e.g. `invoke_agent generate_plan`,
+   `invoke_agent execute_todos_parallel`, `invoke_agent call_llm_and_parse`. The
+   **BMAD role** lives on the **`gen_ai.agent.name`** attribute, and in the live
+   traces its values are the full personas, not short slugs:
+   `Product Manager (John)`, `Product Owner (Sarah)`, `Scrum Master (Bob)`,
+   `Senior Business & Domain Analyst (Mary)`, `Solution Architect (Winston)`,
+   `UX Designer (Sally)`, `QA & Test Architect (Quinn)`,
+   `Senior Software Engineer (Amelia)`. Useful filters: `span_kind == 'LLM'` (keep
+   the model calls), or
+   `attributes['gen_ai.agent.name'] == 'Senior Software Engineer (Amelia)'` (one
+   role) — use `contains(...)` if you only remember part of the persona. The
+   point is to hand the judge a clean, comparable set — not every span in the
+   project.
 3. **Curate them into a dataset.** Tick the spans you want, then
    **Add to Dataset** → *new dataset*, e.g. `bmad-crew-llm-calls`. Phoenix maps
    each span's `gen_ai.input.messages` → the example **`input`** column and
@@ -195,8 +212,13 @@ The moves map one-for-one onto the agentevals UI:
 
 1. **Find the live sessions.** The landing view lists the **sessions** the OTLP
    receiver has auto-ingested (fanned from the same collector) — this is the
-   agentevals equivalent of Phoenix's span table. One session = one crew trace
-   (`bmad-crew` for CrewAI, the Goose service for Goose).
+   agentevals equivalent of Phoenix's span table. One session = one crew trace.
+   In this stack the live sessions are the **`bmad-crew`** (CrewAI) traces.
+   **Goose is not emitting to this stack today** (it has no service in
+   Dynatrace), so you will only see Goose sessions here once Goose is deployed
+   with OpenTelemetry on and `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT=true`
+   (see the content note below); the steps are identical because both speak the
+   same `gen_ai.*` convention.
 2. **Select sessions → build an eval set.** Tick the sessions you want to score
    and **Create eval set** — the agentevals equivalent of "Add to Dataset". It
    converts the spans into ADK invocations (`conversation[]` of
@@ -276,7 +298,17 @@ the two forms are equivalent. For LLM-judge metrics (`final_response_match_v2`,
 `hallucinations_v1`, …) point `--judge-model` at the in-cluster keyless Ollama
 the crews already use (e.g. `--judge-model ollama/qwen3.6` against
 `http://<ollama-host>:11434`) rather than a cloud default like
-`gemini-2.5-flash`, which would fail with no key.
+`gemini-2.5-flash`, which would fail with no key. A ready-made config with those
+two judge metrics (the offline mirror of the three Phoenix evaluations) ships as
+[`eval-sets/eval_config.llm-judge.yaml`](../eval-sets/eval_config.llm-judge.yaml):
+
+```bash
+OLLAMA_API_BASE=http://<ollama-host>:11434 \
+agentevals run traces/bmad-status-page.trace.json \
+  --eval-set eval-sets/bmad-status-page.eval-set.json \
+  --config   eval-sets/eval_config.llm-judge.yaml \
+  --judge-model ollama/qwen3.6
+```
 
 > **Fixture gotcha — invocation count must match.** ADK scoring aligns the
 > golden `conversation[]` turns 1-for-1 with the invocations the converter
@@ -351,8 +383,55 @@ For the converter to build invocations, the crew spans must carry
 call — otherwise spans are dropped with *"no LLM call spans"* / *"no user
 message found"*. Confirm with `POST /api/convert` before committing a fixture.
 
-**Because both crews expose the same five BMAD roles, the same eval set scores
-both** — the point of standardizing on OpenInference / `gen_ai.*`.
+#### Deploy the three evaluations headless (Phoenix CronJob — online)
+
+The eval you authored by hand in **5a** can also ship as repo-committed rubrics
+that score live spans on a schedule — the Phoenix counterpart to the agentevals
+CI gate above. Phoenix auto-ingests the crew traces (collector fan-out); the
+runner then applies **three LLM-as-judge evaluations** over the stored spans and
+attaches each verdict back to its span as an annotation (label + score +
+explanation):
+
+1. **tool_call_accuracy** — did the agent's tool calls serve its step?
+2. **hallucination** — is the output grounded in the tool/document results?
+3. **goal_completion** — does the result satisfy the brief (three services + an incident banner)?
+
+So they survive a rebuild (unlike a prompt typed into the Playground), they ship
+in the repo as rubrics + a deployable runner under
+[`evaluators/phoenix/`](../evaluators/phoenix/) and run as a CronJob:
+
+```bash
+# mount the rubrics + runner from the repo (no image to build):
+kubectl -n agent-evals create configmap phoenix-evaluators \
+  --from-file=evaluators/phoenix/run_evals.py \
+  --from-file=evaluators/phoenix/templates.py \
+  --from-file=evaluators/phoenix/requirements.txt
+
+# EDIT manifests/01-phoenix/phoenix-evaluators.yaml → set OPENAI_BASE_URL to your
+# Ollama /v1 endpoint (the same keyless host the crews use), then:
+kubectl apply -f manifests/01-phoenix/phoenix-evaluators.yaml
+
+# score what's already ingested now, instead of waiting for the 5-min schedule:
+kubectl -n agent-evals create job --from=cronjob/phoenix-evaluators phoenix-evals-now
+kubectl -n agent-evals logs -f job/phoenix-evals-now
+```
+
+Each pass pulls spans from the last `LOOKBACK_MINUTES`, runs the three rubrics
+with the keyless in-cluster Ollama as the judge model (`JUDGE_MODEL=qwen3.6`),
+and writes the scores back via Phoenix's `log_evaluations` API. Open any crew
+span in the Phoenix UI (`:6006`) and the three annotations — label, 0/1 score,
+and the judge's written explanation — are on its annotation panel. Swap the
+`JUDGE_MODEL` / `OPENAI_BASE_URL` env in the CronJob for any OpenAI-compatible
+judge. The same three criteria map onto the agentevals side via
+[`eval-sets/eval_config.llm-judge.yaml`](../eval-sets/eval_config.llm-judge.yaml)
+— see [`evaluators/README.md`](../evaluators/README.md) for the mapping. (The
+message-content / redaction caveat in 5b applies here too — these three judges
+all read the message bodies.)
+
+**Because both crews speak the same OpenInference / `gen_ai.*` convention, one
+eval set scores either** — the live CrewAI crew carries its BMAD personas on
+`gen_ai.agent.name` (Product Manager, Solution Architect, Senior Software
+Engineer, …), and Goose scores the same way once it reports telemetry.
 
 ---
 
