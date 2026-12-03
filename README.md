@@ -288,7 +288,15 @@ kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
 ```
 The same gate ships as a GitHub Action in [`.github/workflows/agentevals-ci.yml`](.github/workflows/agentevals-ci.yml) — wire it into your crew repo's PR checks.
 
-**7b — Online.** Fan live crew traffic to the agentevals UI (`:8001`) and/or Phoenix (`:6006`) for auto-scoring as traces arrive.
+**7b — Online.** Fan live crew traffic to the agentevals UI (`:8001`) and/or Phoenix (`:6006`) for auto-scoring as traces arrive. The **three Phoenix evaluations** — `tool_call_accuracy`, `hallucination`, `goal_completion` — ship as LLM-as-judge rubrics in [`evaluators/phoenix/`](evaluators/) and deploy as a CronJob:
+```bash
+kubectl -n agent-evals create configmap phoenix-evaluators \
+  --from-file=evaluators/phoenix/run_evals.py \
+  --from-file=evaluators/phoenix/templates.py \
+  --from-file=evaluators/phoenix/requirements.txt
+kubectl apply -f manifests/01-phoenix/phoenix-evaluators.yaml   # EDIT OPENAI_BASE_URL → your Ollama first
+```
+The same three criteria map onto agentevals via [`eval-sets/eval_config.llm-judge.yaml`](eval-sets/eval_config.llm-judge.yaml). See [`evaluators/README.md`](evaluators/README.md) for the cross-product mapping.
 
 ### Step 8: Bridge eval scores into Grail
 **Goal:** Re-emit evaluator scores as Dynatrace business events so decision quality is queryable alongside runtime telemetry.
@@ -358,7 +366,8 @@ We use the OTel-native one everywhere.
 │   ├── 02-collector/         ← OTel Collector gateway with trace fan-out
 │   ├── 03-agentevals/        ← agentevals live receiver + UI, and the offline CI-gate Job
 │   └── 04-crews/             ← how to deploy the Goose + CrewAI BMAD crews
-├── eval-sets/                ← golden eval sets (ADK format) + eval_config.yaml
+├── eval-sets/                ← golden eval sets (ADK format) + eval_config.yaml (+ llm-judge variant)
+├── evaluators/               ← the 3 evaluations: Phoenix LLM-judge rubrics + runner, cross-product mapping
 ├── traces/                   ← recorded crew traces (CI fixtures)
 ├── tools/eval-to-bizevents/  ← re-emit eval scores as Dynatrace bizevents
 ├── dashboards/               ← Dynatrace Agent-Evaluation dashboard (dtctl YAML + builder)

@@ -165,7 +165,17 @@ the two forms are equivalent. For LLM-judge metrics (`final_response_match_v2`,
 `hallucinations_v1`, …) point `--judge-model` at the in-cluster keyless Ollama
 the crews already use (e.g. `--judge-model ollama/qwen3.6` against
 `http://<ollama-host>:11434`) rather than a cloud default like
-`gemini-2.5-flash`, which would fail with no key.
+`gemini-2.5-flash`, which would fail with no key. A ready-made config with those
+two judge metrics (the offline mirror of the three Phoenix evaluations) ships as
+[`eval-sets/eval_config.llm-judge.yaml`](../eval-sets/eval_config.llm-judge.yaml):
+
+```bash
+OLLAMA_API_BASE=http://<ollama-host>:11434 \
+agentevals run traces/bmad-status-page.trace.json \
+  --eval-set eval-sets/bmad-status-page.eval-set.json \
+  --config   eval-sets/eval_config.llm-judge.yaml \
+  --judge-model ollama/qwen3.6
+```
 
 > **Fixture gotcha — invocation count must match.** ADK scoring aligns the
 > golden `conversation[]` turns 1-for-1 with the invocations the converter
@@ -245,10 +255,43 @@ both** — the point of standardizing on OpenInference / `gen_ai.*`.
 
 ### 5b. Online — Phoenix
 
-Phoenix auto-ingests the live crew traces (via the collector fan-out). In the
-Phoenix UI (`:6006`) configure **server-side evaluators** — tool-call accuracy,
-hallucination, goal completion — to auto-score incoming spans. Results attach to
-spans as annotations (label + score + explanation).
+Phoenix auto-ingests the live crew traces (via the collector fan-out). We then
+run **three evaluations** over the stored spans and attach each verdict back to
+its span as an annotation (label + score + explanation):
+
+1. **tool_call_accuracy** — did the agent's tool calls serve its step?
+2. **hallucination** — is the output grounded in the tool/document results?
+3. **goal_completion** — does the result satisfy the brief (three services + an incident banner)?
+
+These are **not** hand-configured in the UI and lost on the next rebuild — they
+ship in the repo as LLM-as-judge rubrics and a deployable runner under
+[`evaluators/phoenix/`](../evaluators/phoenix/), and run as a CronJob:
+
+```bash
+# mount the rubrics + runner from the repo (no image to build):
+kubectl -n agent-evals create configmap phoenix-evaluators \
+  --from-file=evaluators/phoenix/run_evals.py \
+  --from-file=evaluators/phoenix/templates.py \
+  --from-file=evaluators/phoenix/requirements.txt
+
+# EDIT manifests/01-phoenix/phoenix-evaluators.yaml → set OPENAI_BASE_URL to your
+# Ollama /v1 endpoint (the same keyless host the crews use), then:
+kubectl apply -f manifests/01-phoenix/phoenix-evaluators.yaml
+
+# score what's already ingested now, instead of waiting for the 5-min schedule:
+kubectl -n agent-evals create job --from=cronjob/phoenix-evaluators phoenix-evals-now
+kubectl -n agent-evals logs -f job/phoenix-evals-now
+```
+
+Each pass pulls spans from the last `LOOKBACK_MINUTES`, runs the three rubrics
+with the keyless in-cluster Ollama as the judge model (`JUDGE_MODEL=qwen3.6`),
+and writes the scores back via Phoenix's `log_evaluations` API. Open any crew
+span in the Phoenix UI (`:6006`) and the three annotations — label, 0/1 score,
+and the judge's written explanation — are on its annotation panel. Swap the
+`JUDGE_MODEL` / `OPENAI_BASE_URL` env in the CronJob for any OpenAI-compatible
+judge. The same three criteria map onto the agentevals side via
+[`eval-sets/eval_config.llm-judge.yaml`](../eval-sets/eval_config.llm-judge.yaml)
+— see [`evaluators/README.md`](../evaluators/README.md) for the mapping.
 
 > **Message content & redaction:** content-based judges (hallucination, goal
 > completion, `response_match_score`) need the message bodies (`input` /
