@@ -10,7 +10,7 @@
         "type": "query",
         "visible": true,
         "editable": true,
-        "input": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| summarize crews = collectDistinct(gen_ai.crew)\n| expand crews",
+        "input": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| summarize crews = collectDistinct(gen_ai.crew)\n| expand crews",
         "multiple": true,
         "defaultValue": [
           "crewai-bmad",
@@ -23,7 +23,7 @@
         "type": "query",
         "visible": true,
         "editable": true,
-        "input": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.evaluation.name)\n| summarize evaluators = collectDistinct(gen_ai.evaluation.name)\n| expand evaluators",
+        "input": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.evaluation.name)\n| summarize evaluators = collectDistinct(gen_ai.evaluation.name)\n| expand evaluators",
         "multiple": true,
         "defaultValue": [
           "tool_trajectory",
@@ -36,12 +36,12 @@
     "tiles": {
       "banner": {
         "type": "markdown",
-        "content": "# Agent Evaluation Observability \u2014 Goose vs CrewAI BMAD\nEval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` bizevents, correlated with the crews' OpenInference runtime spans. Part of the agent-evals episode."
+        "content": "# Agent Evaluation Observability \u2014 Goose vs CrewAI BMAD\nEval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` OTel log events, correlated with the crews' OpenInference runtime spans. Part of the agent-evals episode."
       },
       "kpi-passrate": {
         "type": "data",
         "title": "Overall pass rate",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == \"pass\")\n| fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)\n| fields PassRate",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == \"pass\")\n| fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)\n| fields PassRate",
         "visualization": "singleValue",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -77,7 +77,7 @@
       "kpi-total": {
         "type": "data",
         "title": "Evaluations",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize Evaluations = count()\n| fields Evaluations",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize Evaluations = count()\n| fields Evaluations",
         "visualization": "singleValue",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -100,7 +100,7 @@
       "kpi-failed": {
         "type": "data",
         "title": "Failed evaluations",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize Failed = countIf(gen_ai.evaluation.score.label != \"pass\")\n| fields Failed",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize Failed = countIf(gen_ai.evaluation.score.label != \"pass\")\n| fields Failed",
         "visualization": "singleValue",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -123,7 +123,7 @@
       "kpi-score": {
         "type": "data",
         "title": "Avg quality score",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value)\n| fields AvgScore",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value)\n| fields AvgScore",
         "visualization": "singleValue",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -150,7 +150,7 @@
       "passrate-crew": {
         "type": "data",
         "title": "Pass rate by crew",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == \"pass\"), by: {gen_ai.crew}\n| fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)\n| fields gen_ai.crew, PassRate\n| sort PassRate desc",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == \"pass\"), by: {gen_ai.crew}\n| fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)\n| fields gen_ai.crew, PassRate\n| sort PassRate desc",
         "visualization": "categoricalBarChart",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -196,7 +196,7 @@
       "score-evaluator": {
         "type": "data",
         "title": "Avg score by evaluator",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {gen_ai.evaluation.name}\n| sort AvgScore asc",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {gen_ai.evaluation.name}\n| sort AvgScore asc",
         "visualization": "categoricalBarChart",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -229,7 +229,7 @@
       "passrate-trend-eval": {
         "type": "data",
         "title": "Pass rate over time \u2014 by evaluator (regression view)",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == \"pass\", 1.0, else: 0.0)), by: {gen_ai.evaluation.name}",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == \"pass\", 1.0, else: 0.0)), by: {gen_ai.evaluation.name}",
         "visualization": "lineChart",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -283,7 +283,7 @@
       "passrate-trend-crew": {
         "type": "data",
         "title": "Pass rate over time \u2014 by crew",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == \"pass\", 1.0, else: 0.0)), by: {gen_ai.crew}",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == \"pass\", 1.0, else: 0.0)), by: {gen_ai.crew}",
         "visualization": "lineChart",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -337,7 +337,7 @@
       "trajectory-role": {
         "type": "data",
         "title": "Tool-trajectory score by role (agent)",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter gen_ai.evaluation.name == \"tool_trajectory\"\n| filter isNotNull(gen_ai.agent.name)\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {gen_ai.agent.name, gen_ai.crew}\n| sort AvgScore asc",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter gen_ai.evaluation.name == \"tool_trajectory\"\n| filter isNotNull(gen_ai.agent.name)\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {gen_ai.agent.name, gen_ai.crew}\n| sort AvgScore asc",
         "visualization": "categoricalBarChart",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -370,7 +370,7 @@
       "matrix": {
         "type": "data",
         "title": "Evaluator \u00d7 crew matrix",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), Total = count(), Passed = countIf(gen_ai.evaluation.score.label == \"pass\"), Failures = countIf(gen_ai.evaluation.score.label != \"pass\"), by: {Crew = gen_ai.crew, Evaluator = gen_ai.evaluation.name}\n| fieldsAdd PassRate = if(Total > 0, (toDouble(Passed) * 100.0) / toDouble(Total), else: 0.0)\n| fields Crew, Evaluator, AvgScore, PassRate, Failures, Total\n| sort Failures desc",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| summarize AvgScore = avg(gen_ai.evaluation.score.value), Total = count(), Passed = countIf(gen_ai.evaluation.score.label == \"pass\"), Failures = countIf(gen_ai.evaluation.score.label != \"pass\"), by: {Crew = gen_ai.crew, Evaluator = gen_ai.evaluation.name}\n| fieldsAdd PassRate = if(Total > 0, (toDouble(Passed) * 100.0) / toDouble(Total), else: 0.0)\n| fields Crew, Evaluator, AvgScore, PassRate, Failures, Total\n| sort Failures desc",
         "visualization": "table",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -555,7 +555,7 @@
       "recent-runs": {
         "type": "data",
         "title": "Recent eval runs",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter isNotNull(dt.eval.run_id)\n| summarize Crew = takeAny(gen_ai.crew), Evals = count(), Passed = countIf(gen_ai.evaluation.score.label == \"pass\"), AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = dt.eval.run_id}\n| fieldsAdd PassRate = if(Evals > 0, (toDouble(Passed) * 100.0) / toDouble(Evals), else: 0.0)\n| fields RunId, Crew, Evals, PassRate, AvgScore, LastSeen\n| sort LastSeen desc\n| limit 25",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter isNotNull(gen_ai.evaluation.run_id)\n| summarize Crew = takeAny(gen_ai.crew), Evals = count(), Passed = countIf(gen_ai.evaluation.score.label == \"pass\"), AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = gen_ai.evaluation.run_id}\n| fieldsAdd PassRate = if(Evals > 0, (toDouble(Passed) * 100.0) / toDouble(Evals), else: 0.0)\n| fields RunId, Crew, Evals, PassRate, AvgScore, LastSeen\n| sort LastSeen desc\n| limit 25",
         "visualization": "table",
         "visualizationSettings": {
           "autoSelectVisualization": false,
@@ -574,7 +574,7 @@
       "worst-failures": {
         "type": "data",
         "title": "Worst failures (newest first)",
-        "query": "fetch bizevents\n| filter event.type == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter gen_ai.evaluation.score.label != \"pass\"\n| fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, dt.eval.run_id\n| sort timestamp desc\n| limit 50",
+        "query": "fetch logs\n| filter event.name == \"gen_ai.evaluation.result\"\n| filter isNotNull(gen_ai.crew)\n| filter in(gen_ai.crew, array($Crew))\n| filter in(gen_ai.evaluation.name, array($Evaluator))\n| filter gen_ai.evaluation.score.label != \"pass\"\n| fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, gen_ai.evaluation.run_id\n| sort timestamp desc\n| limit 50",
         "visualization": "table",
         "visualizationSettings": {
           "autoSelectVisualization": false,

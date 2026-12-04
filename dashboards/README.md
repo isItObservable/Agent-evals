@@ -12,7 +12,7 @@ alongside agent runtime telemetry, for both BMAD crews in this episode
 
 ## What it shows
 
-**Eval outcomes** (read from `gen_ai.evaluation.result` bizevents):
+**Eval outcomes** (read from `gen_ai.evaluation.result` OTel log events):
 - KPIs: overall pass rate, total evaluations, failed evaluations, avg quality score
 - Pass rate by crew; avg score by evaluator
 - Pass rate over time by evaluator (the regression view) and by crew
@@ -27,17 +27,24 @@ Two variables — **Crew** and **Evaluator** — filter every eval tile.
 
 ## The eval-data contract
 
-The dashboard does **not** invent a metric schema. It reads Dynatrace's native
-AI-evaluation semantic convention: business events with
-`event.type == "gen_ai.evaluation.result"` carrying `gen_ai.evaluation.name`,
+The dashboard does **not** invent a metric schema. It reads the vendor-neutral
+**OTel GenAI events** semantic convention: log events with
+`event.name == "gen_ai.evaluation.result"` carrying `gen_ai.evaluation.name`,
 `gen_ai.evaluation.score.value`, `gen_ai.evaluation.score.label`,
-`dt.service.name`, `dt.eval.run_id`, etc. Because it targets that contract, the
-**same** eval records also light up Dynatrace's built-in *AI Evaluations and
-LLM-as-judge* dashboard.
+`service.name` (resource attr — joins evals ↔ runtime spans),
+`gen_ai.evaluation.run_id`, etc. Every eval tile queries `fetch logs | filter
+event.name == "gen_ai.evaluation.result"`.
 
 agentevals and Phoenix don't forward scores to Grail on their own, so
-[`../tools/eval-to-bizevents`](../tools/eval-to-bizevents/) bridges the gap: it
-re-emits eval scores as those bizevents.
+[`../tools/eval-to-otel-logs`](../tools/eval-to-otel-logs/) bridges the gap: it
+re-emits eval scores as those OTel log events over OTLP/HTTP.
+
+> Dynatrace's **built-in** *AI Evaluations and LLM-as-judge* app reads Grail
+> **bizevents**, not log events, so it is not lit up by this log-event path. If
+> you want that app too, add an OPTIONAL OpenPipeline rule that reclassifies the
+> `gen_ai.evaluation.result` log event into a bizevent — see
+> [`../tools/eval-to-otel-logs/README.md`](../tools/eval-to-otel-logs/README.md).
+> This custom dashboard needs no such rule.
 
 ## Deploy
 

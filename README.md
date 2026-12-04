@@ -26,7 +26,7 @@ We will also utilize the following components:
 * **agentevals `0.9.12`** (`agentevals-dev`, aevals.ai, Apache-2.0) — the OpenTelemetry-native, **trace-scoring** evaluation product. It runs as an **offline / CI gate** (score a recorded trace against a golden eval set, fail the build on regression) *and* as a **live receiver + UI** for on-demand scoring.
 * An **OpenTelemetry Collector** — a gateway `Deployment` (OTLP :4317 / :4318) managed by the **OpenTelemetry Operator**. It gathers **logs, traces, and metrics** from both crews, normalizes OpenInference → `gen_ai.*`, and **fans traces out** to every backend.
 * The **Dynatrace Operator** (+ DynaKube) to report the health of the cluster and ingest the crews' OTLP.
-* The **eval-score bridge** ([`tools/eval-to-bizevents`](tools/eval-to-bizevents/)) — re-emits evaluator scores as Dynatrace **business events** (`gen_ai.evaluation.result`) so decision quality is queryable in Grail.
+* The **eval-score bridge** ([`tools/eval-to-otel-logs`](tools/eval-to-otel-logs/)) — re-emits evaluator scores as vendor-neutral **OTel log events** (`event.name == "gen_ai.evaluation.result"`) over OTLP/HTTP so decision quality is queryable in Grail.
 * The **Agent-Evaluation dashboard** — a Dynatrace dashboard that shows eval outcomes (pass rate, per-role trajectory scores, regressions) alongside runtime telemetry, for both crews.
 * *(Optional)* **Arize Phoenix** (self-hosted) — an online-eval backend the collector also fans out to, for auto-scoring live crew traffic as traces arrive.
 
@@ -50,7 +50,7 @@ The following tools need to be installed on your machine:
 - [cert-manager](https://cert-manager.io/) — a webhook dependency of the OpenTelemetry Operator
 - Network reach to an **Ollama** host with a `qwen3.6` tag pulled (both crews run `ollama/qwen3.6`)
 - A Dynatrace tenant + API tokens (created below)
-- Python 3.12 (optional — to run the `agentevals` CLI or the `eval-to-bizevents` bridge locally)
+- Python 3.12 (optional — to run the `agentevals` CLI or the `eval-to-otel-logs` bridge locally)
 
 See [`docs/01-cluster-prereqs.md`](docs/01-cluster-prereqs.md) for the operator install details.
 
@@ -90,9 +90,9 @@ export DT_API_TOKEN=<YOUR TOKEN VALUE>
 ##### Ingest data token
 Create a Dynatrace token the Collector and the bridge use to push telemetry and eval results:
 * Ingest metrics (`metrics.ingest`)
-* Ingest logs (`logs.ingest`)
+* Ingest logs (`logs.ingest`) — also carries the eval-score bridge's `gen_ai.evaluation.result` log events
 * Ingest OpenTelemetry traces (`openTelemetryTrace.ingest`)
-* Ingest events (`events.ingest` / bizevents) — needed by the eval-score bridge
+* Ingest events (`events.ingest` / bizevents) — *optional*, only if you add the OpenPipeline rule that reclassifies the eval log event into a bizevent for Dynatrace's built-in AI-Evaluations app
 * Read metrics
 
 Save the value of the token. We will use it later to store it in a k8S secret.
@@ -150,7 +150,7 @@ flowchart LR
     end
 
     dt["Dynatrace / Grail<br/>Agent-Evaluation dashboard<br/>+ AI Evaluations (LLM-as-judge)"]
-    bridge["eval-to-bizevents<br/>scores &rarr; gen_ai.evaluation.result"]
+    bridge["eval-to-otel-logs<br/>scores &rarr; gen_ai.evaluation.result log events"]
 
     goose -- "inference" --> ollama
     crewai -- "inference" --> ollama
@@ -164,16 +164,16 @@ flowchart LR
 
     aevals -- "eval scores (JSON)" --> bridge
     phoenix -. "eval scores (export)" .-> bridge
-    bridge -- "bizevents.ingest (decision quality)" --> dt
+    bridge -- "OTLP/HTTP logs (decision quality)" --> gw
 ```
 
 The telemetry + evaluation shape you get:
 - **Traces** — a `gen_ai` / OpenInference span tree per crew run. The collector's `transform/genai-normalize` maps OpenInference attributes (`llm.token_count.*`, `llm.model_name`, `traceloop.*`) onto `gen_ai.*`, so **Goose and CrewAI spans look uniform** downstream. Per-role breakdown is by `gen_ai.agent.name`.
 - **Metrics** — token usage and agent-invocation counts, converted cumulative → delta at the gateway.
 - **Logs** — crew pod logs, field-scoped **redaction** applied (secrets / JWTs stripped) before export.
-- **Eval results** — one `gen_ai.evaluation.result` business event per evaluator score, carrying `gen_ai.evaluation.name`, `score.value`, `score.label`, `dt.service.name` (joins evals ↔ spans), `gen_ai.agent.name`, and `dt.eval.run_id`.
+- **Eval results** — one `gen_ai.evaluation.result` **OTel log event** per evaluator score, carrying `gen_ai.evaluation.name`, `score.value`, `score.label`, `service.name` (resource attr — joins evals ↔ spans), `gen_ai.agent.name`, and `gen_ai.evaluation.run_id`.
 
-> **The gap this closes.** agentevals and Phoenix compute scores but **neither forwards them to Grail**. The crews' runtime traces reach Dynatrace at the collector, so Grail knows *how the crew ran* — but not *how well it ran*. The [`eval-to-bizevents`](tools/eval-to-bizevents/) bridge re-emits scores to Dynatrace's native AI-evaluation contract, so the **same** records light up both the built-in *AI Evaluations and LLM-as-judge* dashboard and the custom crew-comparison dashboard. Full walkthrough in [`docs/TUTORIAL.md`](docs/TUTORIAL.md) §6.
+> **The gap this closes.** agentevals and Phoenix compute scores but **neither forwards them to Grail**. The crews' runtime traces reach Dynatrace at the collector, so Grail knows *how the crew ran* — but not *how well it ran*. The [`eval-to-otel-logs`](tools/eval-to-otel-logs/) bridge re-emits scores as vendor-neutral `gen_ai.evaluation.result` **OTel log events** over OTLP/HTTP to the same collector, so the custom crew-comparison dashboard reads decision quality next to runtime telemetry with no vendor-specific ingest API. *(Dynatrace's built-in AI-Evaluations app reads bizevents, not log events — an OPTIONAL OpenPipeline rule can reclassify the log event into a bizevent to light it up too; see [`tools/eval-to-otel-logs/README.md`](tools/eval-to-otel-logs/).)* Full walkthrough in [`docs/TUTORIAL.md`](docs/TUTORIAL.md) §6.
 
 ### Two evaluation modes, one set of traces
 
@@ -202,7 +202,7 @@ flowchart TD
     gate -- "no" --> fail
     trace --> live
 
-    run -- "scores JSON" --> grail["eval-to-bizevents &rarr; Dynatrace / Grail"]
+    run -- "scores JSON" --> grail["eval-to-otel-logs &rarr; OTLP logs &rarr; Grail"]
     live -- "scores export" --> grail
 ```
 
@@ -299,12 +299,13 @@ kubectl apply -f manifests/01-phoenix/phoenix-evaluators.yaml   # EDIT OPENAI_BA
 The same three criteria map onto agentevals via [`eval-sets/eval_config.llm-judge.yaml`](eval-sets/eval_config.llm-judge.yaml). See [`evaluators/README.md`](evaluators/README.md) for the cross-product mapping.
 
 ### Step 8: Bridge eval scores into Grail
-**Goal:** Re-emit evaluator scores as Dynatrace business events so decision quality is queryable alongside runtime telemetry.
+**Goal:** Re-emit evaluator scores as vendor-neutral OTel log events so decision quality is queryable alongside runtime telemetry.
 
 ```bash
-export DT_BIZEVENTS_URL="${DT_ENVIRONMENT_URL}/api/v2/bizevents/ingest"
-export DT_API_TOKEN="${DT_INGEST_TOKEN}"              # needs the bizevents.ingest scope
-python3 tools/eval-to-bizevents/emit_evals.py results.json
+pip install -r tools/eval-to-otel-logs/requirements.txt
+# point at the gateway collector's OTLP endpoint; /v1/logs is appended automatically
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://otel-gateway-collector.observability.svc.cluster.local:4318"
+python3 tools/eval-to-otel-logs/emit_evals.py results.json
 ```
 
 ### Step 9: Deploy the dashboard and observe
@@ -319,7 +320,7 @@ dtctl apply -f dashboards/agent-evals-observability.dashboard.yaml
 
 Four things trip up almost everyone wiring agent evaluation to OpenTelemetry. They are covered in depth in [`docs/TUTORIAL.md`](docs/TUTORIAL.md); the short version:
 
-1. **Eval scores are not auto-forwarded to Grail.** agentevals emits JSON; Phoenix stores span annotations. To observe eval results *in Dynatrace* you must **re-emit** them as `gen_ai.evaluation.result` bizevents — that's what [`tools/eval-to-bizevents`](tools/eval-to-bizevents/) does.
+1. **Eval scores are not auto-forwarded to Grail.** agentevals emits JSON; Phoenix stores span annotations. To observe eval results *in Dynatrace* you must **re-emit** them as `gen_ai.evaluation.result` OTel log events over OTLP — that's what [`tools/eval-to-otel-logs`](tools/eval-to-otel-logs/) does.
 
 2. **`tool_trajectory_avg_score` is binary per invocation.** Each invocation scores 1.0 or 0.0; the "avg" is the mean across invocations. A single-invocation failing run scores **0.00**, not a fraction — the fractional scores (e.g. `0.4118`) only appear with multi-invocation traces.
 
@@ -336,7 +337,7 @@ The Agent-Evaluation dashboard ships as `dtctl`-deployable YAML in [`dashboards/
 dtctl apply -f dashboards/agent-evals-observability.dashboard.yaml
 ```
 
-It reads Dynatrace's native AI-evaluation semantic convention (`event.type == "gen_ai.evaluation.result"`), so the **same** eval records also light up Dynatrace's built-in *AI Evaluations and LLM-as-judge* dashboard.
+It reads the vendor-neutral OTel GenAI events convention (`fetch logs | filter event.name == "gen_ai.evaluation.result"`). *(Dynatrace's built-in *AI Evaluations and LLM-as-judge* app reads bizevents, not log events; an OPTIONAL OpenPipeline rule can reclassify the eval log event into a bizevent to feed that app — see [`tools/eval-to-otel-logs/README.md`](tools/eval-to-otel-logs/).)*
 
 **What it shows**
 - *Eval outcomes:* overall pass rate, total / failed evaluations, avg quality score; pass rate by crew; avg score by evaluator; pass rate over time (the regression view); **tool-trajectory score by role** (analyst · pm · architect · developer · qa); evaluator × crew matrix; recent runs and worst failures.
@@ -369,7 +370,7 @@ We use the OTel-native one everywhere.
 ├── eval-sets/                ← golden eval sets (ADK format) + eval_config.yaml (+ llm-judge variant)
 ├── evaluators/               ← the 3 evaluations: Phoenix LLM-judge rubrics + runner, cross-product mapping
 ├── traces/                   ← recorded crew traces (CI fixtures)
-├── tools/eval-to-bizevents/  ← re-emit eval scores as Dynatrace bizevents
+├── tools/eval-to-otel-logs/  ← re-emit eval scores as OTel log events (OTLP/HTTP)
 ├── dashboards/               ← Dynatrace Agent-Evaluation dashboard (dtctl YAML + builder)
 ├── docs/                     ← cluster prereqs + full tutorial
 └── .github/workflows/        ← agentevals CI gate

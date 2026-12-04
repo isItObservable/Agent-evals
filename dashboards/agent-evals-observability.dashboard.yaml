@@ -110,12 +110,12 @@ content:
     banner:
       content: '# Agent Evaluation Observability — Goose vs CrewAI BMAD
 
-        Eval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` bizevents, correlated with the crews'' OpenInference runtime spans. Part of the agent-evals episode.'
+        Eval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as `gen_ai.evaluation.result` OTel log events, correlated with the crews'' OpenInference runtime spans. Part of the agent-evals episode.'
       type: markdown
     kpi-failed:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -143,9 +143,9 @@ content:
           trend:
             isVisible: false
     kpi-passrate:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -185,9 +185,9 @@ content:
           suffix: ''
           unitCategory: unspecified
     kpi-score:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -215,9 +215,9 @@ content:
           trend:
             isVisible: false
     kpi-total:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -245,9 +245,9 @@ content:
           trend:
             isVisible: false
     matrix:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -296,9 +296,9 @@ content:
         table:
           rowDensity: comfortable
     passrate-crew:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -346,9 +346,9 @@ content:
           suffix: ''
           unitCategory: unspecified
     passrate-trend-crew:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -396,9 +396,9 @@ content:
           suffix: ''
           unitCategory: unspecified
     passrate-trend-eval:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -446,9 +446,9 @@ content:
           suffix: ''
           unitCategory: unspecified
     recent-runs:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -456,9 +456,9 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | filter isNotNull(dt.eval.run_id)
+        | filter isNotNull(gen_ai.evaluation.run_id)
 
-        | summarize Crew = takeAny(gen_ai.crew), Evals = count(), Passed = countIf(gen_ai.evaluation.score.label == "pass"), AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = dt.eval.run_id}
+        | summarize Crew = takeAny(gen_ai.crew), Evals = count(), Passed = countIf(gen_ai.evaluation.score.label == "pass"), AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = gen_ai.evaluation.run_id}
 
         | fieldsAdd PassRate = if(Evals > 0, (toDouble(Passed) * 100.0) / toDouble(Evals), else: 0.0)
 
@@ -603,9 +603,9 @@ content:
             value: ''
         unitsOverrides: []
     score-evaluator:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -650,9 +650,9 @@ content:
       content: '## Runs & failure triage'
       type: markdown
     trajectory-role:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -690,9 +690,9 @@ content:
             type: string
             value: ''
     worst-failures:
-      query: 'fetch bizevents
+      query: 'fetch logs
 
-        | filter event.type == "gen_ai.evaluation.result"
+        | filter event.name == "gen_ai.evaluation.result"
 
         | filter isNotNull(gen_ai.crew)
 
@@ -702,7 +702,7 @@ content:
 
         | filter gen_ai.evaluation.score.label != "pass"
 
-        | fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, dt.eval.run_id
+        | fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, gen_ai.evaluation.run_id
 
         | sort timestamp desc
 
@@ -725,9 +725,9 @@ content:
     - crewai-bmad
     - goose-bmad
     editable: true
-    input: 'fetch bizevents
+    input: 'fetch logs
 
-      | filter event.type == "gen_ai.evaluation.result"
+      | filter event.name == "gen_ai.evaluation.result"
 
       | filter isNotNull(gen_ai.crew)
 
@@ -745,9 +745,9 @@ content:
     - correctness
     - hallucination
     editable: true
-    input: 'fetch bizevents
+    input: 'fetch logs
 
-      | filter event.type == "gen_ai.evaluation.result"
+      | filter event.name == "gen_ai.evaluation.result"
 
       | filter isNotNull(gen_ai.evaluation.name)
 
