@@ -1,8 +1,7 @@
-# Pinned so the CronJob is reproducible. arize-phoenix bundles the client
-# (phoenix.Client, SpanEvaluations); arize-phoenix-evals provides llm_classify
-# + OpenAIModel. openai is the transport OpenAIModel uses to reach the
-# OpenAI-compatible judge endpoint (Ollama's /v1, or any cloud model).
-arize-phoenix==20.19.0
-arize-phoenix-evals==0.20.6
+# REST-first runner: Phoenix spans are read and annotations written over the
+# Phoenix REST API, so NO arize-phoenix / arize-phoenix-evals install is needed
+# (arize-phoenix 20.19.0 requires arize-phoenix-evals>=3.9.0, which conflicts
+# with the 0.x llm_classify/OpenAIModel API and produced ResolutionImpossible).
+# Just an HTTP client + the OpenAI-compatible SDK for the judge (Ollama /v1).
+requests==2.32.3
 openai==1.59.6
-pandas==2.2.3

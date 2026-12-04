@@ -509,9 +509,12 @@ kubectl -n agent-evals create job --from=cronjob/phoenix-evaluators phoenix-eval
 kubectl -n agent-evals logs -f job/phoenix-evals-now
 ```
 
-Each pass pulls spans from the last `LOOKBACK_MINUTES`, runs the three rubrics
-with the keyless in-cluster Ollama as the judge model (`JUDGE_MODEL=qwen3.6`),
-and writes the scores back via Phoenix's `log_evaluations` API. Open any crew
+Each pass pulls spans from the last `LOOKBACK_MINUTES` (`GET /v1/projects/{p}/spans`),
+runs the three rubrics with the keyless in-cluster Ollama as the judge model
+(`JUDGE_MODEL=qwen3.6`), and writes each verdict back as a span annotation over
+the Phoenix REST API (`POST /v1/span_annotations`). The runner is REST-first —
+`requests` + `openai` only, no `arize-phoenix` install (pinning that against
+Phoenix 20.19.0 is a dependency conflict). Open any crew
 span in the Phoenix UI (`:6006`) and the three annotations — label, 0/1 score,
 and the judge's written explanation — are on its annotation panel. Swap the
 `JUDGE_MODEL` / `OPENAI_BASE_URL` env in the CronJob for any OpenAI-compatible
