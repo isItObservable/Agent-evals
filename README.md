@@ -173,7 +173,7 @@ The telemetry + evaluation shape you get:
 - **Logs** — crew pod logs, field-scoped **redaction** applied (secrets / JWTs stripped) before export.
 - **Eval results** — one `gen_ai.evaluation.result` **OTel log event** per evaluator score, carrying `gen_ai.evaluation.name`, `score.value`, `score.label`, `service.name` (resource attr — joins evals ↔ spans), `gen_ai.agent.name`, and `gen_ai.evaluation.run_id`.
 
-> **The gap this closes.** agentevals and Phoenix compute scores but **neither forwards them to Grail**. The crews' runtime traces reach Dynatrace at the collector, so Grail knows *how the crew ran* — but not *how well it ran*. The [`eval-to-otel-logs`](tools/eval-to-otel-logs/) bridge re-emits scores as vendor-neutral `gen_ai.evaluation.result` **OTel log events** over OTLP/HTTP to the same collector, so the custom crew-comparison dashboard reads decision quality next to runtime telemetry with no vendor-specific ingest API. *(Dynatrace's built-in AI-Evaluations app reads bizevents, not log events — an OPTIONAL OpenPipeline rule can reclassify the log event into a bizevent to light it up too; see [`tools/eval-to-otel-logs/README.md`](tools/eval-to-otel-logs/).)* Full walkthrough in [`docs/TUTORIAL.md`](docs/TUTORIAL.md) §6.
+> **The gap this closes.** agentevals and Phoenix compute scores but **neither forwards them to Grail**. The crews' runtime traces reach Dynatrace at the collector, so Grail knows *how the crew ran* — but not *how well it ran*. The [`eval-to-otel-logs`](tools/eval-to-otel-logs/) bridge re-emits scores as vendor-neutral `gen_ai.evaluation.result` **OTel log events** over OTLP/HTTP to the same collector, so the custom crew-comparison dashboard reads decision quality next to runtime telemetry with no vendor-specific ingest API. *(Dynatrace's built-in AI-Evaluations app reads bizevents, not log events — an OPTIONAL OpenPipeline rule can reclassify the log event into a bizevent to light it up too; see [`tools/eval-to-otel-logs/README.md`](tools/eval-to-otel-logs/).)* Full walkthrough in [`docs/TUTORIAL.md`](docs/TUTORIAL.md#4-collect-the-eval-results) (Step 4).
 
 ### Two evaluation modes, one set of traces
 
@@ -206,114 +206,40 @@ flowchart TD
     live -- "scores export" --> grail
 ```
 
-> **Why `tool_trajectory_avg_score` is the gating metric.** It is **binary per invocation** (1.0 if the tool-call trajectory matches the golden one, else 0.0); the *avg* is the mean across all invocations in the trace. In the episode's batch fixture, 7 of 17 invocations matched → `7/17 = 0.4118`, below the `0.7` threshold → **exit 1**. The gate blocks on the trajectory metric alone even when the ROUGE-1 `response_match_score` passes. See [`docs/TUTORIAL.md`](docs/TUTORIAL.md) §5a.
+> **Why `tool_trajectory_avg_score` is the gating metric.** It is **binary per invocation** (1.0 if the tool-call trajectory matches the golden one, else 0.0); the *avg* is the mean across all invocations in the trace. In the episode's batch fixture, 7 of 17 invocations matched → `7/17 = 0.4118`, below the `0.7` threshold → **exit 1**. The gate blocks on the trajectory metric alone even when the ROUGE-1 `response_match_score` passes. See [`docs/TUTORIAL.md`](docs/TUTORIAL.md#3c-automate-it--the-offline-ci-gate-agentevals-cli) (Step 3c).
 
 
-## Step-by-Step
+## The tutorial — five steps
 
-Every step maps to a manifest under [`manifests/`](manifests/) and is covered in depth in [`docs/TUTORIAL.md`](docs/TUTORIAL.md).
+**There is one tutorial: [`docs/TUTORIAL.md`](docs/TUTORIAL.md).** Follow it top
+to bottom. It is organized around the five things you actually do, each mapping
+to manifests under [`manifests/`](manifests/):
 
-### Step 1: Provision a cluster
-**Goal:** Bring your own conformant cluster (see *Getting started* above). Point `kubectl` at it before continuing.
+| Step | What you do | Walk-through |
+|------|-------------|--------------|
+| **0** | **Prereqs** — cluster, tokens, Ollama | [§0](docs/TUTORIAL.md#0-prereqs) |
+| **1** | **Deploy** — operators, namespace, eval products (agentevals + optional Phoenix), collector fan-out | [§1](docs/TUTORIAL.md#1-deploy) |
+| **2** | **Deploy and run the agents** — the Goose + CrewAI crews; kick off a run to produce the new traces | [§2](docs/TUTORIAL.md#2-deploy-and-run-the-agents) |
+| **3** | **Configure evals on both solutions** from those new traces — build an eval by hand in Phoenix *and* agentevals, then automate it as a CI gate | [§3](docs/TUTORIAL.md#3-configure-evals) |
+| **4** | **Collect the eval results** — bridge agentevals JSON / Phoenix annotations into Grail as `gen_ai.evaluation.result` OTel log events | [§4](docs/TUTORIAL.md#4-collect-the-eval-results) |
+| **5** | **Deploy the dashboards** — `dtctl apply` the Agent-Evaluation dashboard; see decision quality next to system health | [§5](docs/TUTORIAL.md#5-deploy-the-dashboards) |
 
-### Step 2: Install the operators
-**Goal:** Install the **Dynatrace Operator** (+ DynaKube) and the **OpenTelemetry Operator** (+ cert-manager). See [`docs/01-cluster-prereqs.md`](docs/01-cluster-prereqs.md).
+## Which doc do I read?
 
-```bash
-# cert-manager (OpenTelemetry Operator webhook dependency)
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
-# OpenTelemetry Operator
-kubectl apply -f https://github.com/open-telemetry/opentelemetry-operator/releases/latest/download/opentelemetry-operator.yaml
-# Dynatrace Operator + DynaKube — reads DT_API_TOKEN (k8s secret) + DT_ENVIRONMENT_URL
-```
+There is **one** tutorial and a handful of **component-reference** READMEs — read
+the tutorial end to end; dip into a component README only when that step needs it.
 
-### Step 3: Create the eval namespace
-**Goal:** Create the `agent-evals` namespace the evaluation products live in.
+| Doc | What it's for |
+|-----|---------------|
+| **[`docs/TUTORIAL.md`](docs/TUTORIAL.md)** | **the tutorial** — the only doc with the end-to-end steps |
+| [`docs/01-cluster-prereqs.md`](docs/01-cluster-prereqs.md) | operator install detail (Step 1) |
+| [`manifests/04-crews/README.md`](manifests/04-crews/README.md) | how to deploy the two crews + the single Ollama knob each (Step 2) |
+| [`evaluators/README.md`](evaluators/README.md) | the three evaluations mapped across Phoenix + agentevals (Step 3) |
+| [`tools/eval-to-otel-logs/README.md`](tools/eval-to-otel-logs/README.md) | the eval-score bridge internals (Step 4) |
+| [`dashboards/README.md`](dashboards/README.md) | the dashboard's eval-data contract + DQL (Step 5) |
 
-```bash
-kubectl apply -f manifests/00-namespace/namespace.yaml
-```
-
-### Step 4: Deploy the evaluation products
-**Goal:** Stand up **agentevals** (live receiver + UI + REST + MCP). Optionally add **Phoenix** for online evals.
-
-```bash
-kubectl apply -f manifests/03-agentevals/agentevals.yaml     # live receiver + UI (:8001)
-kubectl apply -f manifests/01-phoenix/phoenix.yaml           # OPTIONAL — online evals
-```
-
-> The offline / CI gate (Step 7a) does **not** need the agentevals Deployment — it runs `agentevals run` as a Job / in CI. The Deployment is for on-demand scoring in the UI.
-
-### Step 5: Deploy the collector fan-out
-**Goal:** Stand up the gateway Collector that holds the ingest token and fans traces out to every backend.
-
-```bash
-# 1. Create the ingest-token secret the collector reads
-kubectl -n observability create secret generic dynatrace-otlp \
-  --from-literal=authorization="Api-Token ${DT_INGEST_TOKEN}"
-# 2. Edit YOUR_TENANT in the otlphttp/vendor exporter, then apply
-kubectl apply -f manifests/02-collector/otel-collector-fanout.yaml
-```
-
-> **Collector rules (baked in):** `memory_limiter` first, `batch` last; `k8sattributes` enriches pods with k8s metadata; `transform/genai-normalize` unifies OpenInference → `gen_ai.*`; traces ship **full-fidelity** to the eval backends (content-based judges need message bodies), while **field-scoped redaction** strips secrets/JWTs on the **logs** pipeline.
-
-### Step 6: Deploy and run the two crews
-**Goal:** Deploy the Goose + CrewAI BMAD crews, each exporting OTLP to the gateway collector. See [`manifests/04-crews/README.md`](manifests/04-crews/README.md).
-
-Both point `OTEL_EXPORTER_OTLP_ENDPOINT` at `http://otel-gateway-collector.observability.svc.cluster.local:4318`. Kick off a run on the CrewAI crew to produce eval-able traces.
-
-The crew is a **ClusterIP** Service, so its `*.svc.cluster.local` name only resolves **inside** the cluster — a `curl` from your laptop can't reach it. Send the request from a throwaway in-cluster pod, which has cluster DNS:
-
-```bash
-kubectl run tmp-kickoff --rm -i --restart=Never --image=busybox -- \
-  wget -q -O- \
-    --header='Content-Type: application/json' \
-    --post-data='{"project":"Observability Status Page","brief":"A minimal web status page that shows the up/down state of three services and an incident banner. Keep scope tiny.","hierarchical":false}' \
-    http://bmad-crew.bmad-crew.svc.cluster.local/kickoff/async
-# -> {"run_id":"..."}
-```
-
-(Prefer to drive it from your laptop? `kubectl -n bmad-crew port-forward svc/bmad-crew 8080:80` and hit `http://localhost:8080` instead — see [`manifests/04-crews/PROMPTS.md`](manifests/04-crews/PROMPTS.md).)
-
-### Step 7: Evaluate
-**Goal:** Score the crew run two ways off the same traces.
-
-**7a — Offline / CI gate (the primary pattern).** Score a recorded trace against the golden eval set with no agent re-run and no token burn:
-```bash
-kubectl -n agent-evals create configmap bmad-eval-fixtures \
-  --from-file=eval-sets/bmad-status-page.eval-set.json \
-  --from-file=eval-sets/eval_config.yaml \
-  --from-file=traces/bmad-status-page.trace.json
-kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
-```
-The same gate ships as a GitHub Action in [`.github/workflows/agentevals-ci.yml`](.github/workflows/agentevals-ci.yml) — wire it into your crew repo's PR checks.
-
-**7b — Online.** Fan live crew traffic to the agentevals UI (`:8001`) and/or Phoenix (`:6006`) for auto-scoring as traces arrive. The **three Phoenix evaluations** — `tool_call_accuracy`, `hallucination`, `goal_completion` — ship as LLM-as-judge rubrics in [`evaluators/phoenix/`](evaluators/) and deploy as a CronJob:
-```bash
-kubectl -n agent-evals create configmap phoenix-evaluators \
-  --from-file=evaluators/phoenix/run_evals.py \
-  --from-file=evaluators/phoenix/templates.py \
-  --from-file=evaluators/phoenix/requirements.txt
-kubectl apply -f manifests/01-phoenix/phoenix-evaluators.yaml   # EDIT OPENAI_BASE_URL → your Ollama first
-```
-The same three criteria map onto agentevals via [`eval-sets/eval_config.llm-judge.yaml`](eval-sets/eval_config.llm-judge.yaml). See [`evaluators/README.md`](evaluators/README.md) for the cross-product mapping.
-
-### Step 8: Bridge eval scores into Grail
-**Goal:** Re-emit evaluator scores as vendor-neutral OTel log events so decision quality is queryable alongside runtime telemetry.
-
-```bash
-pip install -r tools/eval-to-otel-logs/requirements.txt
-# point at the gateway collector's OTLP endpoint; /v1/logs is appended automatically
-export OTEL_EXPORTER_OTLP_ENDPOINT="http://otel-gateway-collector.observability.svc.cluster.local:4318"
-python3 tools/eval-to-otel-logs/emit_evals.py results.json
-```
-
-### Step 9: Deploy the dashboard and observe
-**Goal:** Deploy the Agent-Evaluation dashboard and watch eval outcomes and runtime telemetry fill side by side.
-
-```bash
-dtctl apply -f dashboards/agent-evals-observability.dashboard.yaml
-```
+This `README.md` is the overview (why, architecture, gotchas). Everything you
+*run* lives in `docs/TUTORIAL.md`.
 
 
 ## The evaluation gotchas (read these before you debug)
@@ -331,19 +257,7 @@ Four things trip up almost everyone wiring agent evaluation to OpenTelemetry. Th
 
 ## Observability / Dashboards
 
-The Agent-Evaluation dashboard ships as `dtctl`-deployable YAML in [`dashboards/`](dashboards/):
-
-```bash
-dtctl apply -f dashboards/agent-evals-observability.dashboard.yaml
-```
-
-It reads the vendor-neutral OTel GenAI events convention (`fetch logs | filter event.name == "gen_ai.evaluation.result"`). *(Dynatrace's built-in *AI Evaluations and LLM-as-judge* app reads bizevents, not log events; an OPTIONAL OpenPipeline rule can reclassify the eval log event into a bizevent to feed that app — see [`tools/eval-to-otel-logs/README.md`](tools/eval-to-otel-logs/).)*
-
-**What it shows**
-- *Eval outcomes:* overall pass rate, total / failed evaluations, avg quality score; pass rate by crew; avg score by evaluator; pass rate over time (the regression view); **tool-trajectory score by role** (analyst · pm · architect · developer · qa); evaluator × crew matrix; recent runs and worst failures.
-- *Runtime correlation:* agent latency p95, agent-invocation throughput, and input / output token totals — read from the crews' OpenInference / `gen_ai` spans.
-
-Two variables — **Crew** and **Evaluator** — filter every eval tile. See [`dashboards/README.md`](dashboards/README.md) for the eval-data contract and the DQL lessons baked in.
+The Agent-Evaluation dashboard ships as `dtctl`-deployable YAML in [`dashboards/`](dashboards/) and is **Step 5** of the tutorial — it shows eval outcomes (pass rate, per-role trajectory scores, regressions, evaluator × crew matrix) next to runtime correlation (latency p95, invocation throughput, token totals), filtered by **Crew** and **Evaluator**. Deploy and tour it in [`docs/TUTORIAL.md` §5](docs/TUTORIAL.md#5-deploy-the-dashboards); the eval-data contract and DQL lessons live in [`dashboards/README.md`](dashboards/README.md).
 
 
 ## Why two projects are named "agentevals" (a teaching moment)
