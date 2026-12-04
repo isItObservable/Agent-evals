@@ -14,6 +14,15 @@ Same three criteria, two engines: Phoenix runs them as LLM-as-judge templates on
 live spans; agentevals runs the structural one as keyless code and the two
 content ones as LLM-judge metrics against the golden eval set.
 
+> **Product asymmetry — Goose is online-only.** The offline (agentevals) engine
+> needs a recorded trace / golden eval-set, and **Goose has no offline
+> recorded-trace or eval-set format**. So there is **no Goose offline fixture**
+> in this repo by design — Goose is evaluated *only* through the online Phoenix
+> path over its live `goose-*` spans (structural, since Goose emits no message
+> bodies). CrewAI runs both engines; Goose runs the online one. Both land on the
+> single `gen_ai.evaluation.result` OTel log event — see
+> [`../docs/TUTORIAL.md`](../docs/TUTORIAL.md) §6.
+
 ---
 
 ## Phoenix — online, as span annotations
@@ -23,8 +32,15 @@ spans and logs each verdict back as a span annotation (label + score +
 explanation):
 
 - [`phoenix/templates.py`](phoenix/templates.py) — the three LLM-as-judge rubrics (prompt + rails + label→score).
-- [`phoenix/run_evals.py`](phoenix/run_evals.py) — pull recent spans → `llm_classify` each rubric → `log_evaluations`.
+- [`phoenix/run_evals.py`](phoenix/run_evals.py) — pull recent spans → `llm_classify` each rubric → `log_evaluations` (WRITES annotations back).
 - [`phoenix/requirements.txt`](phoenix/requirements.txt) — pinned `arize-phoenix` + `arize-phoenix-evals`.
+
+To get those online verdicts *off* Phoenix and into Grail on the shared schema,
+READ them back over the Phoenix REST API and re-emit each as the same
+`gen_ai.evaluation.result` OTel log event the offline bridge produces:
+[`../tools/eval-to-otel-logs/phoenix_pull.py`](../tools/eval-to-otel-logs/phoenix_pull.py)
+(`--service-glob 'goose-*'` for Goose). This is Goose's only route onto the
+shared eval schema — see [`../docs/TUTORIAL.md`](../docs/TUTORIAL.md) §6b.
 
 **Deploy** it as a CronJob (no image to build — the runner mounts from a
 ConfigMap built from this directory):
