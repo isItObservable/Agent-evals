@@ -1,0 +1,3 @@
+# Python bytecode from running the eval-bridge / evaluator tools locally
+__pycache__/
+*.pyc

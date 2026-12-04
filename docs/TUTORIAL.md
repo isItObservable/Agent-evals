@@ -461,20 +461,94 @@ Engineer, …), and Goose (now live too) is scored per `service.name`
 ## 6. Observe the eval
 
 The payoff: treat eval results as **first-class telemetry** so they sit next to
-latency, token cost, and errors in Grail.
+latency, token cost, and errors in Grail — on **one schema for both crews**.
 
-Neither Phoenix annotations nor agentevals JSON auto-push to Dynatrace. Two
-routes to land them:
+Neither Phoenix annotations nor agentevals JSON auto-push to any backend. The
+bridge re-emits every verdict as the **same** vendor-neutral OTel log event —
 
-1. **Read-then-re-emit.** Query Phoenix eval annotations (client/REST) or parse
-   agentevals JSON, and re-emit as OTel **metrics** (e.g. `eval.tool_call_accuracy`,
-   `eval.hallucination.score`, `eval.goal_completion`) keyed by
-   `gen_ai.agent.name` / session, exported through the same collector → Grail.
-2. **Evaluate on your own OTel path.** Run `arize-phoenix-evals` / Ragas /
-   DeepEval in a small eval service that writes scores **directly** as OTel
-   metrics/attributes, fanned out to both Phoenix and Dynatrace.
+```
+event.name == "gen_ai.evaluation.result"
+```
 
-Build the dashboard on these signals: eval score over time per agent/role,
-tool-call accuracy trend, hallucination rate, goal-completion %, eval
-cost/latency, pass/fail gate history — **correlated on the same traces as system
-health**. One pane: *right thing × healthy system*.
+— over OTLP/HTTP logs to the collector you fanned out in §3, which already
+forwards logs to the vendor. Because both routes below produce that one event,
+CrewAI and Goose land on the same fields (`gen_ai.crew`, `gen_ai.evaluation.name`,
+`gen_ai.evaluation.score.value`/`.label`, `gen_ai.agent.name`) and feed the same
+dashboard. There are two routes — pick by what the product can emit.
+
+### 6a. Offline route — agentevals JSON → OTel log events (**CrewAI only**)
+
+`agentevals run … --output json` produces a results document; pipe it through
+the bridge to re-emit each score as a `gen_ai.evaluation.result` log event:
+
+```bash
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://<gateway-collector>:4318"  # /v1/logs appended
+pip install -r tools/eval-to-otel-logs/requirements.txt
+python3 tools/eval-to-otel-logs/emit_evals.py results.json            # add --dry-run to inspect
+```
+
+This is **CrewAI only**. agentevals needs a recorded trace / golden eval-set,
+and **Goose has no offline recorded-trace or eval-set format** — so there is no
+Goose offline fixture here by design. Goose is scored *online* instead (§6b).
+The CI gate (§5c) can pipe `agentevals run` straight into this tool so every CI
+run shows up in Grail.
+
+### 6b. Online route — Phoenix annotations read via REST → OTel log events (**CrewAI + Goose**)
+
+The Phoenix CronJob (§5c) scores live spans and writes each verdict back as a
+Phoenix **span annotation** (`evaluators/phoenix/run_evals.py`, via `px.Client`
+/ `POST /v1/span_annotations`). Those annotations do not leave Phoenix on their
+own. `tools/eval-to-otel-logs/phoenix_pull.py` READs them back over the
+**Phoenix REST API** (not `px.Client` — the REST surface is the stable,
+dependency-light contract) and re-emits each one through the *same* bridge:
+
+```bash
+export PHOENIX_ENDPOINT="http://phoenix.agent-evals.svc.cluster.local:6006"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://<gateway-collector>:4318"
+# all crews:
+python3 tools/eval-to-otel-logs/phoenix_pull.py
+# Goose only (online is Goose's ONLY route onto the shared schema):
+python3 tools/eval-to-otel-logs/phoenix_pull.py --service-glob 'goose-*'
+```
+
+The REST contract, verified live on **Phoenix 20.19 / API v1**:
+
+| call | returns |
+|------|---------|
+| `GET /v1/projects` | resolve the project `name` (`default`) → identifier |
+| `GET /v1/projects/{project}/spans?limit=&cursor=` | crew spans, newest-first; each has `context.span_id` (hex) + `attributes` |
+| `GET /v1/projects/{project}/span_annotations?span_ids=<id,…>` | the eval verdicts: `name`, `annotator_kind`, `result.{label,score,explanation}`, `span_id` |
+
+Two things to get right (both verified against the live API):
+
+- **Span-id form.** `span_ids` is the **OpenTelemetry hex span id**
+  (`context.span_id`, e.g. `4bbd34d5dbe5db8e`) — **not** the Phoenix base64 node
+  id (`span["id"]`), which 404s.
+- **Status codes.** Omitting `span_ids`/`identifier` → **422**; span ids that
+  match nothing → **404** ("None of the supplied span_ids exist"); a real span
+  with no annotations yet → **200** with `{"data": []}`. So 404 means *wrong id
+  form / not ingested*, empty-200 means *ingested but unscored*.
+
+Because the annotation carries the exact span it scored, the re-emitted event
+keeps `gen_ai.span.id` + `gen_ai.trace.id` — a tighter eval↔runtime join than
+`service.name` alone. **Goose is online-only**: it emits no message bodies
+(verified live), so its online scores are structural, but they ride the exact
+same event and schema as CrewAI — which is the whole point.
+
+> **Optional — Dynatrace built-in app.** The custom dashboard below reads the
+> OTel log events directly (`fetch logs | filter event.name == …`). If you also
+> want Dynatrace's built-in *AI Evaluations & LLM-as-judge* app (which reads
+> Grail **bizevents**, not log events), add an OpenPipeline rule that
+> reclassifies the `gen_ai.evaluation.result` log event into a bizevent — a
+> vendor add-on, not part of the core path. See
+> [`tools/eval-to-otel-logs/README.md`](../tools/eval-to-otel-logs/).
+
+### 6c. The dashboard
+
+Build it on these signals: eval score over time per agent/role, tool-call
+accuracy trend, hallucination rate, goal-completion %, eval cost/latency,
+pass/fail gate history — **correlated on the same traces as system health**.
+Both routes write one event name, so the per-crew and per-evaluator tiles fill
+for CrewAI (offline + online) and Goose (online) from a single query. One pane:
+*right thing × healthy system*. The ready-made board is in
+[`dashboards/`](../dashboards/).

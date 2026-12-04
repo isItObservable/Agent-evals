@@ -95,6 +95,41 @@ agentevals run trace.json --eval-set eval-sets/bmad-status-page.eval-set.json --
   | python3 emit_evals.py /dev/stdin
 ```
 
+This offline path is **CrewAI only** — agentevals needs a recorded trace /
+golden eval-set, and Goose has no offline format. Goose reaches the same schema
+through the online path below.
+
+## Online path — Phoenix annotations over REST (`phoenix_pull.py`)
+
+`emit_evals.py` is the offline half (agentevals JSON → log events). The online
+half reads eval verdicts that the Phoenix CronJob
+([`../../evaluators/phoenix/run_evals.py`](../../evaluators/phoenix/run_evals.py))
+wrote back as **span annotations**, pulls them over the **Phoenix REST API**
+(not `px.Client`), and re-emits each through the *same* emitter
+(`emit_evals.emit_otlp`) as the *same* `gen_ai.evaluation.result` log event:
+
+```bash
+export PHOENIX_ENDPOINT="http://phoenix.agent-evals.svc.cluster.local:6006"
+export OTEL_EXPORTER_OTLP_ENDPOINT="http://otel-gateway-collector.observability.svc.cluster.local:4318"
+python3 phoenix_pull.py                       # all crews
+python3 phoenix_pull.py --service-glob 'goose-*'   # Goose only (its ONLY route onto this schema)
+python3 phoenix_pull.py --dry-run             # print, don't send
+```
+
+REST contract (verified live on Phoenix 20.19 / API v1):
+
+- `GET /v1/projects` → resolve the project name (`default`).
+- `GET /v1/projects/{project}/spans` → spans, each with the hex `context.span_id`.
+- `GET /v1/projects/{project}/span_annotations?span_ids=<hex,…>` → the verdicts
+  (`name`, `annotator_kind`, `result.{label,score,explanation}`, `span_id`).
+
+`span_ids` is the **OpenTelemetry hex span id** (`context.span_id`), *not* the
+Phoenix base64 node id (that 404s). No `span_ids` → 422; non-matching ids → 404;
+a real span with no annotations → 200 `{"data":[]}`. The re-emitted event keeps
+`gen_ai.span.id` + `gen_ai.trace.id` so it joins to the exact runtime span. Run
+it as a sidecar/CronJob next to `run_evals.py`, or ad hoc after a demo run. Full
+walkthrough: [`../../docs/TUTORIAL.md`](../../docs/TUTORIAL.md) §6b.
+
 ## Demo fixture
 
 `make_demo_results.py` generates a representative multi-run CrewAI dataset (four
