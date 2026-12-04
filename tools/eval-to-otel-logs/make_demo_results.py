@@ -6,12 +6,17 @@ regression tiles have something to show.
 
 This is a TEACHING fixture. In production the same document shape is produced by
 `agentevals run ... --output json` (structural evaluators: tool_trajectory,
-response_match) and by a Phoenix LLM-judge export (correctness, hallucination).
-Pipe this into emit_evals.py to publish the scores to Dynatrace as
-gen_ai.evaluation.result bizevents.
+response_match) and the LLM-judge criteria layered on top. Pipe this into
+emit_evals.py to publish the scores as gen_ai.evaluation.result OTel log events.
 
-    python make_demo_results.py > demo-results.json
-    DT_BIZEVENTS_URL=... DT_API_TOKEN=... python emit_evals.py demo-results.json
+    python3 make_demo_results.py > demo-results.json
+    OTEL_EXPORTER_OTLP_ENDPOINT=... python3 emit_evals.py demo-results.json
+
+Scope note: this offline emitter feeds from **agentevals** JSON, which the
+CrewAI BMAD crew produces. Goose has no offline eval format (online-only), so
+its eval scores reach Grail via the online Phoenix path (ISI-8169 / TUTORIAL
+§6), not through this fixture. The dashboard's per-crew tiles fill with Goose
+once that online path is wired.
 """
 import json
 import random
@@ -24,11 +29,10 @@ ROLES = ["analyst", "pm", "architect", "developer", "qa"]
 
 CREWS = [
     {"service_name": "bmad-crew", "crew": "crewai-bmad"},
-    {"service_name": "goose", "crew": "goose-bmad"},
 ]
 
 THRESH = {"tool_trajectory": 0.7, "response_match": 0.6, "correctness": 0.7, "hallucination": 0.8}
-JUDGE = {"provider": "openai", "model": "gpt-4o-mini"}
+JUDGE = {"provider": "ollama", "model": "qwen3.6"}
 
 N_POINTS = 8  # one eval run per crew every 3h over 24h
 
@@ -51,9 +55,9 @@ def build():
 
             # tool_trajectory — structural, scored per role
             for role in ROLES:
-                base = 0.9 if crew == "goose-bmad" else 0.82
+                base = 0.82
                 # CrewAI 'developer' flubs the github-MCP trajectory late in the window
-                if crew == "crewai-bmad" and role == "developer" and regressing:
+                if role == "developer" and regressing:
                     base = 0.55
                 results.append({
                     "evaluator": "tool_trajectory", "type": "ready_made",
@@ -63,15 +67,14 @@ def build():
                 })
 
             # response_match — structural, crew-level
-            base = 0.72 if crew == "crewai-bmad" else 0.68
             results.append({
                 "evaluator": "response_match", "type": "ready_made",
                 "method": "string_match", "case_id": "status-page-happy-path",
-                "score": round(jitter(base), 3), "threshold": THRESH["response_match"],
+                "score": round(jitter(0.72), 3), "threshold": THRESH["response_match"],
             })
 
             # correctness — LLM-as-judge, crew-level (CrewAI regresses at the end)
-            base = 0.84 if crew == "goose-bmad" else (0.6 if regressing else 0.8)
+            base = 0.6 if regressing else 0.8
             results.append({
                 "evaluator": "correctness", "type": "custom", "method": "llm_as_judge",
                 "case_id": "status-page-happy-path",
@@ -79,11 +82,10 @@ def build():
             })
 
             # hallucination (reported as groundedness: higher is better) — LLM-judge
-            base = 0.9 if crew == "goose-bmad" else 0.86
             results.append({
                 "evaluator": "hallucination", "type": "custom", "method": "llm_as_judge",
                 "case_id": "status-page-happy-path",
-                "score": round(jitter(base, 0.04), 3), "threshold": THRESH["hallucination"],
+                "score": round(jitter(0.86, 0.04), 3), "threshold": THRESH["hallucination"],
             })
 
             runs.append({

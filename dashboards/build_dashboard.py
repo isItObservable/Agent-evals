@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Build the agent-evaluation observability dashboard JSON.
 
-Eval tiles read gen_ai.evaluation.result bizevents (emitted by
-tools/eval-to-bizevents/emit_evals.py). Runtime-correlation tiles read the
-crews' OpenInference/gen_ai spans that fan out to Grail at the collector.
+Eval tiles read gen_ai.evaluation.result OTel log events (emitted by
+tools/eval-to-otel-logs/emit_evals.py over OTLP/HTTP logs). Runtime-correlation
+tiles read the crews' OpenInference/gen_ai spans that fan out to Grail at the
+collector.
 
 All DQL validated live against Grail before committing (see the PR / issue
 comment). No time-range filters in queries — the dashboard timeframe picker
@@ -15,14 +16,14 @@ import json
 QS = {"maxResultRecords": 1000, "defaultScanLimitGbytes": 500,
       "maxResultMegaBytes": 100, "defaultSamplingRatio": 10, "enableSampling": False}
 
-# eval-bizevent base + the two dashboard variable filters.
+# eval-log-event base + the two dashboard variable filters.
 # Multi-select variables carry non-empty defaults (all values), so in(x, array($Var))
 # selects everything by default; deselecting narrows. No arraySize(...) escape clause —
 # the dashboard-validator expands array($Var) to a comma list, which would break
 # arraySize(array($Var)).
 EBASE = (
-    'fetch bizevents\n'
-    '| filter event.type == "gen_ai.evaluation.result"\n'
+    'fetch logs\n'
+    '| filter event.name == "gen_ai.evaluation.result"\n'
     '| filter isNotNull(gen_ai.crew)\n'
     '| filter in(gen_ai.crew, array($Crew))\n'
     '| filter in(gen_ai.evaluation.name, array($Evaluator))\n'
@@ -94,7 +95,7 @@ def place(tid, tile, x, y, w, h):
 place("banner", md(
     "# Agent Evaluation Observability — Goose vs CrewAI BMAD\n"
     "Eval outcomes (pass/fail, scores per evaluator) from **agentevals**/**Phoenix**, re-emitted to Grail as "
-    "`gen_ai.evaluation.result` bizevents, correlated with the crews' OpenInference runtime spans. "
+    "`gen_ai.evaluation.result` OTel log events, correlated with the crews' OpenInference runtime spans. "
     "Part of the agent-evals episode."), 0, 0, 24, 2)
 
 # ---- KPI row ----
@@ -170,26 +171,26 @@ place("rt-out-tokens", data("Output tokens",
 # ---- runs & triage ----
 place("sec-runs", md("## Runs & failure triage"), 0, 36, 24, 1)
 place("recent-runs", data("Recent eval runs",
-    EBASE + '| filter isNotNull(dt.eval.run_id)\n'
+    EBASE + '| filter isNotNull(gen_ai.evaluation.run_id)\n'
             '| summarize Crew = takeAny(gen_ai.crew), Evals = count(), '
             'Passed = countIf(gen_ai.evaluation.score.label == "pass"), '
-            'AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = dt.eval.run_id}\n'
+            'AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = gen_ai.evaluation.run_id}\n'
             '| fieldsAdd PassRate = if(Evals > 0, (toDouble(Passed) * 100.0) / toDouble(Evals), else: 0.0)\n'
             '| fields RunId, Crew, Evals, PassRate, AvgScore, LastSeen\n| sort LastSeen desc\n| limit 25',
     "table", {"autoSelectVisualization": False, "table": {"rowDensity": "comfortable"}}), 0, 37, 12, 8)
 place("worst-failures", data("Worst failures (newest first)",
     EBASE + '| filter gen_ai.evaluation.score.label != "pass"\n'
-            '| fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, dt.eval.run_id\n'
+            '| fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, gen_ai.evaluation.run_id\n'
             '| sort timestamp desc\n| limit 50',
     "table", {"autoSelectVisualization": False, "table": {"rowDensity": "comfortable"}}), 12, 37, 12, 8)
 
 variables = [
     {"version": 2, "key": "Crew", "type": "query", "visible": True, "editable": True,
-     "input": 'fetch bizevents\n| filter event.type == "gen_ai.evaluation.result"\n'
+     "input": 'fetch logs\n| filter event.name == "gen_ai.evaluation.result"\n'
               '| filter isNotNull(gen_ai.crew)\n| summarize crews = collectDistinct(gen_ai.crew)\n| expand crews',
      "multiple": True, "defaultValue": ALL_CREWS},
     {"version": 2, "key": "Evaluator", "type": "query", "visible": True, "editable": True,
-     "input": 'fetch bizevents\n| filter event.type == "gen_ai.evaluation.result"\n'
+     "input": 'fetch logs\n| filter event.name == "gen_ai.evaluation.result"\n'
               '| filter isNotNull(gen_ai.evaluation.name)\n| summarize evaluators = collectDistinct(gen_ai.evaluation.name)\n| expand evaluators',
      "multiple": True, "defaultValue": ALL_EVALUATORS},
 ]
