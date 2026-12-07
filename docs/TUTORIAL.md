@@ -165,9 +165,15 @@ for the exact env and the single Ollama knob per crew.
 
 Both point `OTEL_EXPORTER_OTLP_ENDPOINT` at
 `http://otel-gateway-collector.observability.svc.cluster.local:4318`. Deploy the
-crew(s) you want and kick off a CrewAI run. The crew is a ClusterIP Service, so
-hit it from a throwaway in-cluster pod (its `*.svc.cluster.local` name does not
-resolve from your laptop):
+crew(s) you want, then kick off a run. **The same status-page brief drives both
+crews** — only the *invocation shape* differs — so the one golden eval set in
+Step 3 scores whichever you run.
+
+#### Kick off the CrewAI crew — `POST /kickoff/async`
+
+CrewAI is a FastAPI server; you drive it over HTTP. The crew is a ClusterIP
+Service, so hit it from a throwaway in-cluster pod (its `*.svc.cluster.local` name
+does not resolve from your laptop):
 
 ```bash
 kubectl run tmp-kickoff --rm -i --restart=Never --image=busybox -- \
@@ -182,9 +188,35 @@ kubectl run tmp-kickoff --rm -i --restart=Never --image=busybox -- \
 svc/bmad-crew 8080:80` and hit `http://localhost:8080` — see
 [`manifests/04-crews/PROMPTS.md`](../manifests/04-crews/PROMPTS.md).)
 
-Within seconds you will see real agent spans in Phoenix — `invoke_agent ...`,
-`call_llm_and_parse`, `route_by_answer_type`, and SCM tool spans
-(`scm.fetch.issues`, `scm.sync`, …) — grouped by `gen_ai.agent.name`. Those are
+#### Kick off the Goose crew — `goose run --recipe`
+
+Goose has **no HTTP kickoff endpoint**. Its five roles are `goose serve` (ACP)
+Deployments, and the conductor walks the BMAD delegates over a **recipe**. Trigger
+a run headless with `goose run` **inside the conductor pod** — no port-forward
+needed. Pass the identical status-page objective as the crew `goal`:
+
+```bash
+kubectl -n goose exec -it deploy/goose-conductor -- \
+  goose run --recipe /recipes/bmad/conductor.yaml \
+  --params goal="Build a minimal observability status page: show the up/down state of three services plus an incident banner, and scaffold it into a GitHub repository. Keep scope tiny — no authentication provider, no payment, no multi-region."
+```
+
+The conductor dispatches to the planner / researcher / executor / reviewer roles at
+their in-cluster Service DNS, and **each role carries its own `OTEL_SERVICE_NAME`**
+(`goose-conductor`, `goose-planner`, …) so its spans are distinguishable — that is
+how Step 3 filters Goose by `service.name`. Keep the *"…scaffold it into a GitHub
+repository…"* clause so the executor calls the GitHub MCP tool and emits the same
+`create_repository → create_or_update_file` trajectory the gate checks (enable that
+tool by setting `GITHUB_PERSONAL_ACCESS_TOKEN` in `goose-secrets` — see
+[`manifests/04-crews/PROMPTS.md`](../manifests/04-crews/PROMPTS.md)). A single-task
+run may complete entirely in the conductor and show only the `goose-conductor`
+service.
+
+Within seconds you will see real agent spans in the eval backends. **CrewAI** turns
+are `invoke_agent ...`, `call_llm_and_parse`, `route_by_answer_type`, and SCM tool
+spans (`scm.fetch.issues`, `scm.sync`, …) grouped by `gen_ai.agent.name`. **Goose**
+emits `chat` / `stream_response_from_provider` (model), `execute_tool` (tools), and
+`reply` (`invoke_agent`), split per role by `service.name`. Either way, those are
 the traces Step 3 scores.
 
 ---
