@@ -662,34 +662,6 @@ No live scores yet but want to see the shape end to end?
 `tools/eval-to-otel-logs/make_demo_results.py` writes a representative
 `results.json` you can bridge immediately.
 
-### Run it as a workload (not a laptop CLI)
-
-In a cluster you deploy the bridge as k8s workloads instead of running the CLI by
-hand. Scripts mount from a ConfigMap built straight from the repo (no image to
-build):
-
-```bash
-kubectl -n agent-evals create configmap eval-bridge-scripts \
-  --from-file=tools/eval-to-otel-logs/emit_evals.py \
-  --from-file=tools/eval-to-otel-logs/phoenix_pull.py \
-  --from-file=tools/eval-to-otel-logs/agentevals_to_results.py \
-  --from-file=tools/eval-to-otel-logs/apply_dashboard.py \
-  --from-file=tools/eval-to-otel-logs/requirements.txt
-
-# online: pull Phoenix annotations every 15 min → emit (Goose's only route + CrewAI online)
-kubectl apply -f manifests/03-agentevals/eval-bridge-phoenix-cronjob.yaml
-# offline: the CI gate Job now scores AND emits (pass or fail) while still blocking on regressions
-kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
-```
-
-Want to *see* the events land without a vendor backend? Deploy the optional
-debug/file sink and point the bridge at it:
-
-```bash
-kubectl apply -f manifests/03-agentevals/eval-logs-debug-sink.yaml
-kubectl -n agent-evals logs deploy/eval-logs-debug-sink | grep gen_ai.evaluation.result
-```
-
 ---
 
 ## 5. Deploy the dashboards
