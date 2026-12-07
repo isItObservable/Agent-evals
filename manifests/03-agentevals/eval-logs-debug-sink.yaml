@@ -1,50 +1,62 @@
 # -----------------------------------------------------------------------------
-# OPTIONAL in-cluster verification sink — "a pod receiving OTLP logs, file exporter".
+# eval-logs-debug-sink — OPTIONAL in-cluster verification sink (ISI-8235).
 #
-# A throwaway OpenTelemetry Collector that accepts OTLP logs and writes them to
-# BOTH the pod log (debug exporter) and a file (file exporter), so you can SEE
-# the `gen_ai.evaluation.result` eval log events land WITHOUT a vendor backend:
+# A minimal OTel Collector that receives OTLP logs and writes them to BOTH the
+# `debug` exporter (visible via `kubectl logs`) and a `file` exporter (a JSON
+# file on an emptyDir). Point the bridge's OTEL_EXPORTER_OTLP_ENDPOINT at this
+# Service to SEE the gen_ai.evaluation.result log events land with NO vendor
+# backend — the fastest way to prove the bridge works end to end.
 #
 #   kubectl apply -f manifests/03-agentevals/eval-logs-debug-sink.yaml
-#   # point the bridge at this sink instead of the gateway collector:
+#   # then run the gate Job / CronJob with:
 #   #   OTEL_EXPORTER_OTLP_ENDPOINT=http://eval-logs-debug-sink.agent-evals.svc.cluster.local:4318
-#   kubectl -n agent-evals create job --from=cronjob/eval-bridge-phoenix verify-now
-#   kubectl -n agent-evals logs deploy/eval-logs-debug-sink | grep gen_ai.evaluation.result
-#   # or read the file:
-#   kubectl -n agent-evals exec deploy/eval-logs-debug-sink -- cat /var/log/otel/eval-logs.json
+#   # the debug exporter (human-readable), on the collector container:
+#   kubectl -n agent-evals logs deploy/eval-logs-debug-sink -c collector | grep -A2 gen_ai.evaluation
+#   # the file exporter (one JSON object per export), via the busybox tailer
+#   # sidecar (the contrib image is distroless, so `exec`/`cp` can't read it):
+#   kubectl -n agent-evals logs deploy/eval-logs-debug-sink -c file-tail
 #
-# This is a DEMO/DEBUG aid — not part of the production path (the production
-# bridge targets the gateway collector, which fans logs out to the vendor).
+# This is a plain (manifest-managed) collector Deployment, so it works whether or
+# not the OpenTelemetry Operator is installed. It uses the contrib distro because
+# the `file` exporter lives there; a busybox sidecar tails the file so you can
+# read it without a shell in the (distroless) collector container.
 # -----------------------------------------------------------------------------
 apiVersion: v1
 kind: ConfigMap
 metadata:
-  name: eval-logs-debug-sink-config
+  name: eval-logs-debug-sink
   namespace: agent-evals
   labels:
     app.kubernetes.io/name: eval-logs-debug-sink
     app.kubernetes.io/part-of: agent-evals
 data:
-  config.yaml: |
+  collector.yaml: |
     receivers:
       otlp:
         protocols:
-          http:
-            endpoint: 0.0.0.0:4318
-          grpc:
-            endpoint: 0.0.0.0:4317
+          grpc: { endpoint: 0.0.0.0:4317 }
+          http: { endpoint: 0.0.0.0:4318 }
     processors:
-      batch: {}
+      # memory_limiter MUST be the first processor in the pipeline.
+      memory_limiter:
+        check_interval: 1s
+        limit_mib: 200
+        spike_limit_mib: 50
+      # batch MUST be the last processor in the pipeline.
+      batch:
+        timeout: 2s
     exporters:
       debug:
         verbosity: detailed
       file:
-        path: /var/log/otel/eval-logs.json
+        path: /var/log/eval/eval-logs.json
     service:
+      telemetry:
+        logs: { level: info }
       pipelines:
         logs:
           receivers: [otlp]
-          processors: [batch]
+          processors: [memory_limiter, batch]
           exporters: [debug, file]
 ---
 apiVersion: apps/v1
@@ -64,6 +76,7 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: eval-logs-debug-sink
+        app.kubernetes.io/part-of: agent-evals
     spec:
       securityContext:
         runAsNonRoot: true
@@ -72,25 +85,41 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: collector
-          image: otel/opentelemetry-collector-k8s:0.156.0
-          args: ["--config=/etc/otel/config.yaml"]
+          image: otel/opentelemetry-collector-contrib:0.156.0
+          args: ["--config=/etc/otel/collector.yaml"]
           ports:
-            - { name: otlp-http, containerPort: 4318 }
             - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities: { drop: ["ALL"] }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
-            limits:   { cpu: 500m, memory: 512Mi }
+            limits:   { cpu: 500m, memory: 384Mi }
           volumeMounts:
             - { name: config, mountPath: /etc/otel }
-            - { name: logs, mountPath: /var/log/otel }
+            - { name: logs, mountPath: /var/log/eval }
+        # Tail the file-exporter output so it is readable with `kubectl logs`
+        # (the contrib collector image is distroless — no shell for exec/cp).
+        - name: file-tail
+          image: busybox:1.37
+          command: ["/bin/sh", "-c"]
+          args:
+            - "touch /var/log/eval/eval-logs.json; exec tail -n+1 -F /var/log/eval/eval-logs.json"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits:   { cpu: 100m, memory: 64Mi }
+          volumeMounts:
+            - { name: logs, mountPath: /var/log/eval }
       volumes:
         - name: config
           configMap:
-            name: eval-logs-debug-sink-config
+            name: eval-logs-debug-sink
         - name: logs
           emptyDir: {}
 ---
@@ -103,8 +132,9 @@ metadata:
     app.kubernetes.io/name: eval-logs-debug-sink
     app.kubernetes.io/part-of: agent-evals
 spec:
+  type: ClusterIP
   selector:
     app.kubernetes.io/name: eval-logs-debug-sink
   ports:
-    - { name: otlp-http, port: 4318, targetPort: 4318 }
     - { name: otlp-grpc, port: 4317, targetPort: 4317 }
+    - { name: otlp-http, port: 4318, targetPort: 4318 }

@@ -1,0 +1,66 @@
+name: build-eval-bridge
+
+# Build and push the eval-bridge image (ISI-8235). This is what "operationalize
+# the bridge as k8s workloads instead of a laptop CLI" needs: CI builds the
+# image, the cluster runs it (Phoenix-pull CronJob + offline gate Job).
+#
+#   ghcr.io/isitobservable/eval-bridge:{latest, sha-<short>, <tag>}
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/eval-to-otel-logs/**"
+      - ".github/workflows/build-eval-bridge.yml"
+    tags: ["eval-bridge-v*"]
+  pull_request:
+    paths:
+      - "tools/eval-to-otel-logs/**"
+      - ".github/workflows/build-eval-bridge.yml"
+  workflow_dispatch:
+
+env:
+  IMAGE: ghcr.io/isitobservable/eval-bridge
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write          # push to GHCR
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # Only log in / push for in-repo events (not fork PRs, which lack secrets).
+      - name: Log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image metadata (tags + labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.IMAGE }}
+          tags: |
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=sha,format=short
+            type=ref,event=tag
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: tools/eval-to-otel-logs
+          file: tools/eval-to-otel-logs/Dockerfile
+          # PRs build-only (verify the Dockerfile); main/tags push.
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

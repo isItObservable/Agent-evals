@@ -1,33 +1,33 @@
 # -----------------------------------------------------------------------------
-# Offline / CI evaluation gate — the PRIMARY agentevals pattern, now a workload
-# that ALSO forwards its scores to Grail.
+# Offline / CI evaluation gate — the PRIMARY agentevals pattern, now emitting its
+# OWN scores in-cluster (ISI-8235).
 #
 # Scores a *recorded* crew trace against a golden eval set with NO agent re-run
-# and NO token burn, then re-emits the scores as `gen_ai.evaluation.result` OTel
-# log events (via the eval-score bridge) BEFORE propagating the gate's exit code.
-# The pod still exits non-zero when the score is below threshold — so it gates a
-# pipeline — but a FAILING eval is exactly the signal we most want in Grail, so
-# emission happens whether the gate passes or fails.
+# and NO token burn. The pod exits non-zero if the trajectory / response score
+# falls below threshold, so it can gate a pipeline.
 #
-#   agentevals run  ->  agentevals_to_results.py  ->  emit_evals.py  ->  exit $gate
+# WHAT CHANGED (ISI-8235): previously this Job ran `agentevals run … --output
+# json` and the result document went to the pod's stdout and was DROPPED. Now it
+# runs the eval-bridge image's `run-gate-and-emit.sh`, which:
+#   1. runs the same agentevals gate (captures its JSON, preserves its exit code),
+#   2. reshapes the agentevals-native JSON into the emit_evals bridge input,
+#   3. emits every evaluator score as a gen_ai.evaluation.result OTel log event
+#      ALWAYS (pass OR fail) — a failing run still publishes its failing scores,
+#   4. exits with the agentevals gate code so the pipeline still blocks.
 #
-# Two ConfigMaps, one Secret-free path (the collector needs no token in-cluster):
+# Supply the trace + eval set by mounting a ConfigMap (demo) or pulling an
+# artifact. Here we mount both from a ConfigMap built from eval-sets/ + traces/:
 #
-#   # 1) the fixtures (trace + eval set) — same as before
 #   kubectl -n agent-evals create configmap bmad-eval-fixtures \
 #     --from-file=eval-sets/bmad-status-page.eval-set.json \
 #     --from-file=eval-sets/eval_config.yaml \
 #     --from-file=traces/bmad-status-page.trace.json
-#   # 2) the bridge scripts (shared with the Phoenix CronJob)
-#   kubectl -n agent-evals create configmap eval-bridge-scripts \
-#     --from-file=tools/eval-to-otel-logs/emit_evals.py \
-#     --from-file=tools/eval-to-otel-logs/phoenix_pull.py \
-#     --from-file=tools/eval-to-otel-logs/agentevals_to_results.py \
-#     --from-file=tools/eval-to-otel-logs/requirements.txt
 #   kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
 #
-# tool_trajectory_avg_score + response_match_score are CODE-BASED, so the gate
-# needs no LLM API key.
+# The eval set is in ADK EvalSet format (what `agentevals run --eval-set`
+# accepts). tool_trajectory_avg_score + response_match_score are CODE-BASED, so
+# the gate needs no LLM API key. Prereq: the eval-bridge image is published
+# (CI: build-eval-bridge.yml) and the gateway collector is up (02-collector).
 # -----------------------------------------------------------------------------
 apiVersion: batch/v1
 kind: Job
@@ -47,65 +47,47 @@ spec:
       restartPolicy: Never
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        fsGroup: 1000
+        runAsUser: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
-        - name: gate
-          image: python:3.12-slim
+        - name: eval-bridge
+          image: ghcr.io/isitobservable/eval-bridge:latest
           workingDir: /app
-          command: ["/bin/sh", "-c"]
+          # args after the script are passed straight to `agentevals run`
+          # (do NOT include --output; the script appends `--output json`).
+          command: ["/app/run-gate-and-emit.sh"]
           args:
-            - |
-              set -e
-              pip install --quiet --no-cache-dir --target /tmp/pydeps \
-                agentevals==0.9.12 -r requirements.txt
-              export PYTHONPATH=/tmp/pydeps:/app
-              export PATH=/tmp/pydeps/bin:$PATH      # agentevals console script lives here
-              # 1) score the recorded trace — capture BOTH output and gate exit code
-              set +e
-              agentevals run /fixtures/bmad-status-page.trace.json \
-                --eval-set /fixtures/bmad-status-page.eval-set.json \
-                -m tool_trajectory_avg_score -m response_match_score \
-                --output json > /tmp/agentevals.json
-              GATE=$?
-              set -e
-              # 2) reshape agentevals output -> emitter input (run identity from env)
-              python agentevals_to_results.py /tmp/agentevals.json \
-                --service-name "$CREW_SERVICE_NAME" --crew "$CREW_NAME" \
-                --eval-set "$EVAL_SET" --run-id "${CREW_NAME}-ci-$(date +%s)" > /tmp/results.json
-              # 3) ALWAYS emit (pass or fail) — a failing eval is the signal we want in Grail
-              python emit_evals.py /tmp/results.json || echo "emit failed (non-fatal to the gate)"
-              # 4) propagate the gate verdict so the pipeline still blocks on regressions
-              echo "agentevals gate exit code: $GATE"
-              exit $GATE
+            - /fixtures/bmad-status-page.trace.json
+            - --eval-set
+            - /fixtures/bmad-status-page.eval-set.json
+            - -m
+            - tool_trajectory_avg_score
+            - -m
+            - response_match_score
           env:
-            - name: CREW_SERVICE_NAME
-              value: "bmad-crew"
-            - name: CREW_NAME
-              value: "crewai-bmad"
-            - name: EVAL_SET
-              value: "bmad-status-page"
+            # where the emitted eval log events go; /v1/logs is appended.
+            # Point at the debug sink to eyeball them with no backend.
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: "http://otel-gateway-collector.observability.svc.cluster.local:4318"
+            - name: EVAL_SERVICE_NAME
+              value: "bmad-crew"            # join key back to the crew's runtime spans
+            - name: EVAL_CREW
+              value: "crewai-bmad"
+            - name: EVAL_SET_ID
+              value: "bmad-status-page"
             - name: HOME
               value: "/tmp"
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: false   # agentevals/google-adk write caches
             capabilities: { drop: ["ALL"] }
           resources:
-            requests: { cpu: 200m, memory: 512Mi }
-            limits:   { cpu: "1",  memory: 2Gi }
+            requests: { cpu: 100m, memory: 256Mi }
+            limits:   { cpu: "1",  memory: 1Gi }
           volumeMounts:
             - name: fixtures
               mountPath: /fixtures
-            - name: code
-              mountPath: /app
       volumes:
         - name: fixtures
           configMap:
             name: bmad-eval-fixtures
-        - name: code
-          configMap:
-            name: eval-bridge-scripts
