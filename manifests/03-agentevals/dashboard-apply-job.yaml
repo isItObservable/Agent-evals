@@ -1,24 +1,23 @@
 # -----------------------------------------------------------------------------
 # Deploy the Agent-Evaluation dashboard as a workload (replaces the manual
-# `dtctl apply` from a laptop).
+# `dtctl apply` from a laptop) — ISI-8235 scope item 6.
 #
 # A dashboard is tenant CONFIGURATION, not telemetry, so — unlike the eval log
 # events, which ride the OTLP collector with no vendor token — this Job must call
 # the Dynatrace Documents API directly with a tenant URL + a token scoped
 # `document:documents:write`. That is the one piece of this mechanism that is
-# legitimately tenant-direct.
+# legitimately tenant-direct (everything else flows through the in-cluster
+# collector with no vendor credentials).
+#
+# The applier (apply_dashboard.py) is baked into the eval-bridge image, so this
+# Job needs only two inputs mounted/injected:
+#   - the dashboard JSON (source of truth in dashboards/), via a ConfigMap
+#   - the tenant URL + Documents token, via a Secret
 #
 #   # 1) the dashboard JSON (source of truth in dashboards/)
 #   kubectl -n agent-evals create configmap agent-evals-dashboard \
 #     --from-file=dashboards/agent-evals-observability.dashboard.json
-#   # 2) the applier script (shared bridge ConfigMap)
-#   kubectl -n agent-evals create configmap eval-bridge-scripts \
-#     --from-file=tools/eval-to-otel-logs/apply_dashboard.py \
-#     --from-file=tools/eval-to-otel-logs/emit_evals.py \
-#     --from-file=tools/eval-to-otel-logs/phoenix_pull.py \
-#     --from-file=tools/eval-to-otel-logs/agentevals_to_results.py \
-#     --from-file=tools/eval-to-otel-logs/requirements.txt
-#   # 3) the tenant credentials (NOT needed by the OTLP path — only by this Job)
+#   # 2) the tenant credentials (NOT needed by the OTLP path — only by this Job)
 #   kubectl -n agent-evals create secret generic dt-documents \
 #     --from-literal=DT_ENVIRONMENT_URL="https://<env>.apps.dynatrace.com" \
 #     --from-literal=DT_API_TOKEN="dt0s16...."      # document:documents:write
@@ -46,18 +45,15 @@ spec:
       restartPolicy: Never
       securityContext:
         runAsNonRoot: true
-        runAsUser: 1000
-        fsGroup: 1000
+        runAsUser: 10001
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: apply
-          image: python:3.12-slim
+          # one image, every path (ISI-8235); built by .github/workflows/build-eval-bridge.yml
+          image: ghcr.io/isitobservable/eval-bridge:latest
+          imagePullPolicy: Always
           workingDir: /app
-          command: ["/bin/sh", "-c"]
-          args:
-            - |
-              set -e
-              python apply_dashboard.py /dashboard/agent-evals-observability.dashboard.json
+          command: ["python3", "apply_dashboard.py", "/dashboard/agent-evals-observability.dashboard.json"]
           env:
             - name: DT_ENVIRONMENT_URL
               valueFrom: { secretKeyRef: { name: dt-documents, key: DT_ENVIRONMENT_URL } }
@@ -67,18 +63,17 @@ spec:
               value: "/tmp"
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: false
+            readOnlyRootFilesystem: true
             capabilities: { drop: ["ALL"] }
           resources:
             requests: { cpu: 50m, memory: 128Mi }
             limits:   { cpu: 500m, memory: 512Mi }
           volumeMounts:
-            - { name: code, mountPath: /app }
             - { name: dashboard, mountPath: /dashboard }
+            - { name: tmp, mountPath: /tmp }
       volumes:
-        - name: code
-          configMap:
-            name: eval-bridge-scripts
         - name: dashboard
           configMap:
             name: agent-evals-dashboard
+        - name: tmp
+          emptyDir: {}

@@ -1,25 +1,23 @@
 # -----------------------------------------------------------------------------
-# Eval-score bridge — ONLINE path as a workload (Phoenix annotations -> Grail).
+# eval-bridge — ONLINE path CronJob (ISI-8235).
 #
-# Runs tools/eval-to-otel-logs/phoenix_pull.py every 15 min: pulls the eval
-# verdicts Phoenix stored as span annotations over the Phoenix REST API and
-# re-emits each as a `gen_ai.evaluation.result` OTel log event over OTLP/HTTP to
-# the gateway collector (which fans logs out to the vendor). This is how Goose
-# evals reach Grail (Goose is online-only) and it also covers CrewAI's online
-# scores. No laptop CLI — it runs in-cluster on a schedule.
+# Every 15 minutes, pull the eval verdicts the Phoenix evaluators wrote back as
+# span annotations (manifests/01-phoenix/phoenix-evaluators.yaml) and re-emit
+# each as a gen_ai.evaluation.result OTel log event to the gateway collector —
+# the SAME schema the offline agentevals gate produces. This is Goose's ONLY
+# route onto the eval schema (Goose has no offline eval format) and also carries
+# CrewAI's online scores.
 #
-# Scripts are mounted from a ConfigMap built straight from the repo (no image to
-# build — same pattern as manifests/01-phoenix/phoenix-evaluators.yaml):
+# Before this, phoenix_pull.py was effectively laptop-only. Now it runs in the
+# cluster on a schedule, next to run_evals.py which produces the annotations.
 #
-#   kubectl -n agent-evals create configmap eval-bridge-scripts \
-#     --from-file=tools/eval-to-otel-logs/emit_evals.py \
-#     --from-file=tools/eval-to-otel-logs/phoenix_pull.py \
-#     --from-file=tools/eval-to-otel-logs/agentevals_to_results.py \
-#     --from-file=tools/eval-to-otel-logs/requirements.txt
+# Prereqs: the eval-bridge image is published (CI: build-eval-bridge.yml), and
+# Phoenix + the gateway collector are up (manifests/01-phoenix, 02-collector).
+#
 #   kubectl apply -f manifests/03-agentevals/eval-bridge-phoenix-cronjob.yaml
-#
-# One-shot instead of the schedule:
-#   kubectl -n agent-evals create job --from=cronjob/eval-bridge-phoenix run-now
+#   # one-shot now, instead of waiting for the schedule:
+#   kubectl -n agent-evals create job --from=cronjob/eval-bridge-phoenix eval-bridge-now
+#   kubectl -n agent-evals logs -f job/eval-bridge-now
 # -----------------------------------------------------------------------------
 apiVersion: batch/v1
 kind: CronJob
@@ -30,8 +28,8 @@ metadata:
     app.kubernetes.io/name: eval-bridge-phoenix
     app.kubernetes.io/part-of: agent-evals
 spec:
-  schedule: "*/15 * * * *"         # every 15 min — re-emit freshly-annotated evals
-  concurrencyPolicy: Forbid
+  schedule: "*/15 * * * *"         # every 15 min — re-emit freshly-annotated spans
+  concurrencyPolicy: Forbid        # one pull/emit pass at a time
   successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 2
   jobTemplate:
@@ -46,42 +44,40 @@ spec:
           restartPolicy: Never
           securityContext:
             runAsNonRoot: true
-            runAsUser: 1000
-            fsGroup: 1000
+            runAsUser: 10001
             seccompProfile: { type: RuntimeDefault }
           containers:
-            - name: bridge
-              image: python:3.12-slim
+            - name: eval-bridge
+              image: ghcr.io/isitobservable/eval-bridge:latest
               workingDir: /app
-              command: ["/bin/sh", "-c"]
+              command: ["python3", "phoenix_pull.py"]
+              # Keep only Goose + CrewAI spans; the LOOKBACK window should cover
+              # two schedule intervals so a slow annotation pass is not missed.
               args:
-                - |
-                  set -e
-                  pip install --quiet --no-cache-dir --target /tmp/pydeps -r requirements.txt
-                  # Re-emit ALL crews' online evals; the Phoenix pull keeps the span/trace
-                  # id so each eval log event joins back to its exact runtime span.
-                  PYTHONPATH=/tmp/pydeps:/app python phoenix_pull.py --lookback-minutes 20
+                - "--lookback-minutes"
+                - "35"
               env:
                 - name: PHOENIX_ENDPOINT
                   value: "http://phoenix.agent-evals.svc.cluster.local:6006"
                 - name: PHOENIX_PROJECT
                   value: "default"
-                # The gateway collector's logs pipeline -> otlphttp/vendor. /v1/logs is appended.
+                # The gateway collector already fans its logs pipeline to the
+                # vendor; /v1/logs is appended by the emitter. To eyeball the
+                # events with no backend, point this at the debug sink instead
+                # (http://eval-logs-debug-sink.agent-evals.svc.cluster.local:4318).
                 - name: OTEL_EXPORTER_OTLP_ENDPOINT
                   value: "http://otel-gateway-collector.observability.svc.cluster.local:4318"
                 - name: HOME
                   value: "/tmp"
               securityContext:
                 allowPrivilegeEscalation: false
-                readOnlyRootFilesystem: false
+                readOnlyRootFilesystem: true
                 capabilities: { drop: ["ALL"] }
               resources:
-                requests: { cpu: 100m, memory: 256Mi }
-                limits:   { cpu: "1",  memory: 1Gi }
+                requests: { cpu: 50m, memory: 128Mi }
+                limits:   { cpu: 500m, memory: 512Mi }
               volumeMounts:
-                - name: code
-                  mountPath: /app
+                - { name: tmp, mountPath: /tmp }
           volumes:
-            - name: code
-              configMap:
-                name: eval-bridge-scripts
+            - name: tmp
+              emptyDir: {}
