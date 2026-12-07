@@ -70,13 +70,45 @@ BMAD crew produces it). **Goose has no offline eval format (online-only)**, so
 its eval scores reach Grail via the online Phoenix path — see ISI-8169 /
 `docs/TUTORIAL.md` §6, not this tool.
 
-## Install
+## Deploy in-cluster (the workloads — start here)
+
+In a cluster you don't run these by hand; you deploy them as k8s workloads that
+either **receive** agentevals output or **pull** Phoenix over the API, and emit
+to the gateway collector. Scripts mount from a ConfigMap built from this repo
+(no image to build — same pattern as the Phoenix evaluators):
+
+```bash
+kubectl -n agent-evals create configmap eval-bridge-scripts \
+  --from-file=tools/eval-to-otel-logs/emit_evals.py \
+  --from-file=tools/eval-to-otel-logs/phoenix_pull.py \
+  --from-file=tools/eval-to-otel-logs/agentevals_to_results.py \
+  --from-file=tools/eval-to-otel-logs/apply_dashboard.py \
+  --from-file=tools/eval-to-otel-logs/requirements.txt
+```
+
+| Workload | Manifest | What it does |
+|----------|----------|--------------|
+| **Phoenix-pull CronJob** (online) | `manifests/03-agentevals/eval-bridge-phoenix-cronjob.yaml` | every 15 min: pull Phoenix annotations over REST → emit log events. Goose's only route; also CrewAI online. |
+| **CI gate Job** (offline) | `manifests/03-agentevals/ci-eval-job.yaml` | score a recorded trace → reshape → emit (pass **or** fail) → still exit non-zero on regression to block the pipeline. |
+| **Debug/file sink** (optional) | `manifests/03-agentevals/eval-logs-debug-sink.yaml` | an OTLP collector with `debug`+`file` exporters so you can *see* the eval log events land in-cluster with no vendor backend. |
+| **Dashboard-apply Job** | `manifests/03-agentevals/dashboard-apply-job.yaml` | apply the Agent-Evaluation dashboard to the DT tenant (Documents API; needs a `dt-documents` Secret — the one tenant-direct step). |
+
+All four emit through the gateway collector (`OTEL_EXPORTER_OTLP_ENDPOINT`), so
+no Dynatrace token is needed on the eval-data path — only the dashboard-apply
+Job needs a tenant Secret.
+
+## Local dev / CLI
+
+The scripts below also run standalone (laptop, `--dry-run`, ad-hoc). This is for
+local development; in-cluster use the workloads above.
+
+### Install
 
 ```bash
 pip install -r requirements.txt   # opentelemetry-sdk + OTLP/HTTP log exporter
 ```
 
-## Usage
+### Usage
 
 ```bash
 export OTEL_EXPORTER_OTLP_ENDPOINT="http://otel-gateway-collector.observability.svc.cluster.local:4318"

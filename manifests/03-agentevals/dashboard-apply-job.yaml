@@ -1,0 +1,84 @@
+# -----------------------------------------------------------------------------
+# Deploy the Agent-Evaluation dashboard as a workload (replaces the manual
+# `dtctl apply` from a laptop).
+#
+# A dashboard is tenant CONFIGURATION, not telemetry, so — unlike the eval log
+# events, which ride the OTLP collector with no vendor token — this Job must call
+# the Dynatrace Documents API directly with a tenant URL + a token scoped
+# `document:documents:write`. That is the one piece of this mechanism that is
+# legitimately tenant-direct.
+#
+#   # 1) the dashboard JSON (source of truth in dashboards/)
+#   kubectl -n agent-evals create configmap agent-evals-dashboard \
+#     --from-file=dashboards/agent-evals-observability.dashboard.json
+#   # 2) the applier script (shared bridge ConfigMap)
+#   kubectl -n agent-evals create configmap eval-bridge-scripts \
+#     --from-file=tools/eval-to-otel-logs/apply_dashboard.py \
+#     --from-file=tools/eval-to-otel-logs/emit_evals.py \
+#     --from-file=tools/eval-to-otel-logs/phoenix_pull.py \
+#     --from-file=tools/eval-to-otel-logs/agentevals_to_results.py \
+#     --from-file=tools/eval-to-otel-logs/requirements.txt
+#   # 3) the tenant credentials (NOT needed by the OTLP path — only by this Job)
+#   kubectl -n agent-evals create secret generic dt-documents \
+#     --from-literal=DT_ENVIRONMENT_URL="https://<env>.apps.dynatrace.com" \
+#     --from-literal=DT_API_TOKEN="dt0s16...."      # document:documents:write
+#   kubectl apply -f manifests/03-agentevals/dashboard-apply-job.yaml
+#
+# VALIDATE the Documents API path/fields against your tenant generation (see
+# apply_dashboard.py); if you drive config via Monaco/dtctl, run that here instead.
+# -----------------------------------------------------------------------------
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: agent-evals-dashboard-apply
+  namespace: agent-evals
+  labels:
+    app.kubernetes.io/name: dashboard-apply
+    app.kubernetes.io/part-of: agent-evals
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dashboard-apply
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: apply
+          image: python:3.12-slim
+          workingDir: /app
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -e
+              python apply_dashboard.py /dashboard/agent-evals-observability.dashboard.json
+          env:
+            - name: DT_ENVIRONMENT_URL
+              valueFrom: { secretKeyRef: { name: dt-documents, key: DT_ENVIRONMENT_URL } }
+            - name: DT_API_TOKEN
+              valueFrom: { secretKeyRef: { name: dt-documents, key: DT_API_TOKEN } }
+            - name: HOME
+              value: "/tmp"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: false
+            capabilities: { drop: ["ALL"] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits:   { cpu: 500m, memory: 512Mi }
+          volumeMounts:
+            - { name: code, mountPath: /app }
+            - { name: dashboard, mountPath: /dashboard }
+      volumes:
+        - name: code
+          configMap:
+            name: eval-bridge-scripts
+        - name: dashboard
+          configMap:
+            name: agent-evals-dashboard
