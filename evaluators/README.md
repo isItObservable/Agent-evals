@@ -32,8 +32,8 @@ spans and logs each verdict back as a span annotation (label + score +
 explanation):
 
 - [`phoenix/templates.py`](phoenix/templates.py) — the three LLM-as-judge rubrics (prompt + rails + label→score).
-- [`phoenix/run_evals.py`](phoenix/run_evals.py) — pull recent spans → `llm_classify` each rubric → `log_evaluations` (WRITES annotations back).
-- [`phoenix/requirements.txt`](phoenix/requirements.txt) — pinned `arize-phoenix` + `arize-phoenix-evals`.
+- [`phoenix/run_evals.py`](phoenix/run_evals.py) — pull recent spans → judge each rubric with `phoenix.evals` (`create_classifier` / `evaluate_dataframe`) → WRITE each verdict back as a span annotation.
+- [`phoenix/requirements.txt`](phoenix/requirements.txt) — the **slim** `arize-phoenix-client` + `arize-phoenix-evals>=2.0.0` (+ `openai`, `pandas`). NOT the full `arize-phoenix` — pinning that against Phoenix 20.19 is a dependency conflict.
 
 To get those online verdicts *off* Phoenix and into Grail on the shared schema,
 READ them back over the Phoenix REST API and re-emit each as the same

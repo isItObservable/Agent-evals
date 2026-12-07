@@ -511,7 +511,9 @@ kubectl -n agent-evals logs -f job/phoenix-evals-now
 
 Each pass pulls spans from the last `LOOKBACK_MINUTES`, runs the three rubrics
 with the keyless in-cluster Ollama as the judge model (`JUDGE_MODEL=qwen3.6`),
-and writes the scores back via Phoenix's `log_evaluations` API. Open any crew
+and writes each verdict back as a span annotation. The runner uses the slim
+`arize-phoenix-client` + `arize-phoenix-evals>=2.0.0` packages (not the full
+`arize-phoenix`, which does not resolve against Phoenix 20.19). Open any crew
 span in the Phoenix UI (`:6006`) and the three annotations — label, 0/1 score,
 and the judge's written explanation — are on its annotation panel. Swap the
 `JUDGE_MODEL` / `OPENAI_BASE_URL` env in the CronJob for any OpenAI-compatible
