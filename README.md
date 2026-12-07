@@ -69,7 +69,7 @@ export DT_ENVIRONMENT_URL=<YOUR TENANT Host>
 #### 2. Create the Dynatrace API Tokens
 The deployment requires two tokens:
 * A token for the **Dynatrace Operator** to deploy and configure the cluster-health components.
-* A token for the **OpenTelemetry Collector** to ingest the crews' traces, metrics, and logs **and** for the eval-score bridge to emit evaluation business events.
+* A token for the **OpenTelemetry Collector** to ingest the crews' traces, metrics, and logs — the eval-score bridge emits its results **through that same collector** (OTLP logs), so it needs no token of its own.
 
 ##### Operator Token
 Create a Dynatrace token for the operator with the following scope:
@@ -124,7 +124,7 @@ kubectl get nodes      # wait until every node is Ready
 
 ## Architecture
 
-Both crews emit OpenTelemetry directly. The gateway Collector holds the Dynatrace ingest token (so the crews never do), normalizes OpenInference → `gen_ai.*`, and **fans traces out** to Dynatrace *and* the evaluation backends. Evaluation scores are then bridged back into Grail as business events, so **system health** and **decision quality** sit in one place.
+Both crews emit OpenTelemetry directly. The gateway Collector holds the Dynatrace ingest token (so the crews never do), normalizes OpenInference → `gen_ai.*`, and **fans traces out** to Dynatrace *and* the evaluation backends. Evaluation scores are then bridged back into Grail as `gen_ai.evaluation.result` OTel log events (through that same collector), so **system health** and **decision quality** sit in one place.
 
 ```mermaid
 flowchart LR
@@ -221,8 +221,8 @@ to manifests under [`manifests/`](manifests/):
 | **1** | **Deploy** — operators, namespace, eval products (agentevals + optional Phoenix), collector fan-out | [§1](docs/TUTORIAL.md#1-deploy) |
 | **2** | **Deploy and run the agents** — the Goose + CrewAI crews; kick off a run to produce the new traces | [§2](docs/TUTORIAL.md#2-deploy-and-run-the-agents) |
 | **3** | **Configure evals on both solutions** from those new traces — build an eval by hand in Phoenix *and* agentevals, then automate it as a CI gate | [§3](docs/TUTORIAL.md#3-configure-evals) |
-| **4** | **Collect the eval results** — bridge agentevals JSON / Phoenix annotations into Grail as `gen_ai.evaluation.result` OTel log events | [§4](docs/TUTORIAL.md#4-collect-the-eval-results) |
-| **5** | **Deploy the dashboards** — `dtctl apply` the Agent-Evaluation dashboard; see decision quality next to system health | [§5](docs/TUTORIAL.md#5-deploy-the-dashboards) |
+| **4** | **Collect the eval results** — deploy the bridge **workloads** (Phoenix-pull CronJob + CI gate Job) that re-emit agentevals JSON / Phoenix annotations into Grail as `gen_ai.evaluation.result` OTel log events | [§4](docs/TUTORIAL.md#4-collect-the-eval-results) |
+| **5** | **Deploy the dashboards** — apply the Agent-Evaluation dashboard (in-cluster `dashboard-apply` Job, or `dtctl apply`); see decision quality next to system health | [§5](docs/TUTORIAL.md#5-deploy-the-dashboards) |
 
 ## Which doc do I read?
 

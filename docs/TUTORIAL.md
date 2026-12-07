@@ -619,6 +619,34 @@ No live scores yet but want to see the shape end to end?
 `tools/eval-to-otel-logs/make_demo_results.py` writes a representative
 `results.json` you can bridge immediately.
 
+### Run it as a workload (not a laptop CLI)
+
+In a cluster you deploy the bridge as k8s workloads instead of running the CLI by
+hand. Scripts mount from a ConfigMap built straight from the repo (no image to
+build):
+
+```bash
+kubectl -n agent-evals create configmap eval-bridge-scripts \
+  --from-file=tools/eval-to-otel-logs/emit_evals.py \
+  --from-file=tools/eval-to-otel-logs/phoenix_pull.py \
+  --from-file=tools/eval-to-otel-logs/agentevals_to_results.py \
+  --from-file=tools/eval-to-otel-logs/apply_dashboard.py \
+  --from-file=tools/eval-to-otel-logs/requirements.txt
+
+# online: pull Phoenix annotations every 15 min → emit (Goose's only route + CrewAI online)
+kubectl apply -f manifests/03-agentevals/eval-bridge-phoenix-cronjob.yaml
+# offline: the CI gate Job now scores AND emits (pass or fail) while still blocking on regressions
+kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
+```
+
+Want to *see* the events land without a vendor backend? Deploy the optional
+debug/file sink and point the bridge at it:
+
+```bash
+kubectl apply -f manifests/03-agentevals/eval-logs-debug-sink.yaml
+kubectl -n agent-evals logs deploy/eval-logs-debug-sink | grep gen_ai.evaluation.result
+```
+
 ---
 
 ## 5. Deploy the dashboards
@@ -635,6 +663,20 @@ The YAML is scrubbed (no `id`/`owner`/`version`), so `dtctl apply` **creates** a
 fresh dashboard in your tenant. It reads the vendor-neutral OTel GenAI events
 convention (`fetch logs | filter event.name == "gen_ai.evaluation.result"`) — the
 exact events Step 4 emits.
+
+Prefer to apply it **in-cluster** (no laptop `dtctl`)? A dashboard is tenant
+*configuration*, not telemetry, so — unlike the eval log events, which ride the
+collector with no token — this one step calls the Dynatrace Documents API
+directly and needs a small Secret:
+
+```bash
+kubectl -n agent-evals create configmap agent-evals-dashboard \
+  --from-file=dashboards/agent-evals-observability.dashboard.json
+kubectl -n agent-evals create secret generic dt-documents \
+  --from-literal=DT_ENVIRONMENT_URL="https://<env>.apps.dynatrace.com" \
+  --from-literal=DT_API_TOKEN="dt0s16...."        # document:documents:write
+kubectl apply -f manifests/03-agentevals/dashboard-apply-job.yaml
+```
 
 **What it shows**
 
