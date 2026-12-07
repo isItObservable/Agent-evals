@@ -1,8 +1,14 @@
-# Pinned so the CronJob is reproducible. arize-phoenix bundles the client
-# (phoenix.Client, SpanEvaluations); arize-phoenix-evals provides llm_classify
-# + OpenAIModel. openai is the transport OpenAIModel uses to reach the
-# OpenAI-compatible judge endpoint (Ollama's /v1, or any cloud model).
-arize-phoenix==20.19.0
-arize-phoenix-evals==0.20.6
-openai==1.59.6
-pandas==2.2.3
+# Slim Phoenix packages so the CronJob actually resolves against Phoenix 20.19.
+# arize-phoenix-client -> phoenix.client.Client (fetch spans, log annotations);
+# arize-phoenix-evals>=2.0.0 -> phoenix.evals.LLM / create_classifier /
+# evaluate_dataframe (the current judging API). openai is the transport the LLM
+# uses to reach the OpenAI-compatible judge endpoint (Ollama's /v1, or any cloud
+# model); pandas carries the spans/results dataframes.
+#
+# NOTE: do NOT pin the full `arize-phoenix` + `arize-phoenix-evals==0.20.6` here
+# — arize-phoenix 20.19.0 requires arize-phoenix-evals>=3.9.0, so that combo is
+# a pip ResolutionImpossible, and the 0.x llm_classify/OpenAIModel API is gone.
+arize-phoenix-client
+arize-phoenix-evals>=2.0.0
+openai
+pandas
