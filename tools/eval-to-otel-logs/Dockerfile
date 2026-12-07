@@ -46,11 +46,12 @@ RUN pip install "agentevals-cli==0.9.12" \
     # 2. the emitter's OTLP/HTTP log exporter, version-matched to that sdk
     && pip install "opentelemetry-exporter-otlp-proto-http==1.45.2"
 
-# 3. the bridge scripts (both paths)
+# 3. the bridge scripts (both paths, plus the dashboard applier)
 COPY emit_evals.py \
      phoenix_pull.py \
      make_demo_results.py \
      agentevals_to_results.py \
+     apply_dashboard.py \
      run-gate-and-emit.sh \
      /app/
 RUN chmod +x /app/run-gate-and-emit.sh

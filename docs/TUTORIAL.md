@@ -698,12 +698,32 @@ The payoff: with eval results collected into Grail (Step 4), deploy the
 **Agent-Evaluation dashboard** and watch eval outcomes and runtime telemetry fill
 side by side — *right thing × healthy system* in one pane.
 
+**As a workload (recommended)** — deploy the dashboard the same way as the eval
+bridge, so nothing runs off a laptop. The `eval-bridge` image already carries the
+applier; this Job needs only the dashboard JSON (a ConfigMap) and a tenant
+Secret. Unlike the OTLP eval-log path (in-cluster collector, no vendor token),
+this Job talks to the Dynatrace **Documents API**, so it needs a tenant URL + a
+token scoped `document:documents:write`:
+
+```bash
+# dashboard JSON (source of truth in dashboards/)
+kubectl -n agent-evals create configmap agent-evals-dashboard \
+  --from-file=dashboards/agent-evals-observability.dashboard.json
+# tenant credentials — ONLY this Job needs them, not the OTLP eval path
+kubectl -n agent-evals create secret generic dt-documents \
+  --from-literal=DT_ENVIRONMENT_URL="https://<env>.apps.dynatrace.com" \
+  --from-literal=DT_API_TOKEN="dt0s16...."   # document:documents:write
+kubectl apply -f manifests/03-agentevals/dashboard-apply-job.yaml
+```
+
+**Or manually from a laptop:**
+
 ```bash
 dtctl apply -f dashboards/agent-evals-observability.dashboard.yaml
 ```
 
-The YAML is scrubbed (no `id`/`owner`/`version`), so `dtctl apply` **creates** a
-fresh dashboard in your tenant. It reads the vendor-neutral OTel GenAI events
+Either way the dashboard is scrubbed (no `id`/`owner`/`version`), so it is
+**created** fresh in your tenant. It reads the vendor-neutral OTel GenAI events
 convention (`fetch logs | filter event.name == "gen_ai.evaluation.result"`) — the
 exact events Step 4 emits.
 

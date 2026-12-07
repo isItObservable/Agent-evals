@@ -23,17 +23,18 @@ spans — **no DT-specific bizevents API and no `bizevents.ingest` token**.
 > `/api/v2/bizevents/ingest`. That was vendor-specific. Emitting OTel log events
 > keeps the bridge portable: any OTLP logs backend can consume them.
 
-## Run it in-cluster — the two workloads (ISI-8235)
+## Run it in-cluster — the workloads (ISI-8235)
 
 The bridge runs as **pods**, not a laptop CLI. One image —
 `ghcr.io/isitobservable/eval-bridge` (built by CI:
 [`.github/workflows/build-eval-bridge.yml`](../../.github/workflows/build-eval-bridge.yml))
-— runs **both** paths:
+— runs **all three** paths:
 
 | Workload | Manifest | What it does |
 |----------|----------|--------------|
 | **Phoenix-pull CronJob** (online) | [`eval-bridge-phoenix-cronjob.yaml`](../../manifests/03-agentevals/eval-bridge-phoenix-cronjob.yaml) | every 15 min, `phoenix_pull.py` reads the eval annotations and emits them — Goose's only route onto the schema, plus CrewAI online |
 | **Gate Job** (offline / CI) | [`ci-eval-job.yaml`](../../manifests/03-agentevals/ci-eval-job.yaml) | `run-gate-and-emit.sh`: run the agentevals gate → reshape its JSON → emit the scores **always (pass or fail)** → exit with the gate code so a pipeline still blocks |
+| **Dashboard-apply Job** | [`dashboard-apply-job.yaml`](../../manifests/03-agentevals/dashboard-apply-job.yaml) | `apply_dashboard.py` POSTs `dashboards/agent-evals-observability.dashboard.json` to the Dynatrace **Documents API** — the one tenant-direct path (needs a `dt-documents` Secret: tenant URL + `document:documents:write` token), replacing the manual laptop `dtctl apply` |
 
 ```bash
 # Build locally (CI does this on merge — see the workflow):
@@ -48,6 +49,15 @@ kubectl -n agent-evals logs -f job/eval-bridge-now
 # Offline path — the gate Job (fixtures from a ConfigMap, see ci-eval-job.yaml):
 kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
 kubectl -n agent-evals logs -f job/agentevals-ci-gate
+
+# Deploy the dashboard as a workload (needs the dt-documents Secret + dashboard ConfigMap):
+kubectl -n agent-evals create configmap agent-evals-dashboard \
+  --from-file=dashboards/agent-evals-observability.dashboard.json
+kubectl -n agent-evals create secret generic dt-documents \
+  --from-literal=DT_ENVIRONMENT_URL="https://<env>.apps.dynatrace.com" \
+  --from-literal=DT_API_TOKEN="dt0s16...."   # document:documents:write
+kubectl apply -f manifests/03-agentevals/dashboard-apply-job.yaml
+kubectl -n agent-evals logs -f job/agent-evals-dashboard-apply
 ```
 
 Both default `OTEL_EXPORTER_OTLP_ENDPOINT` to the gateway collector. To **see the
