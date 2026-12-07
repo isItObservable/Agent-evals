@@ -432,7 +432,9 @@ agentevals run traces/bmad-status-page.trace.json \
   --eval-set eval-sets/bmad-status-page.eval-set.json \
   --config   eval-sets/eval_config.llm-judge.yaml \
   --judge-model ollama/qwen3.6 \
-  --output json results.json       # <-- the file Step 4 bridges into Grail
+  --output json > results.json     # <-- the file Step 4 bridges into Grail
+#        ^ --output only takes table|json|summary and prints to STDOUT; a path
+#          after it is parsed as another TRACE_FILE, so REDIRECT (`>`) to a file.
 ```
 
 > **Fixture gotcha — invocation count must match.** ADK scoring aligns the
@@ -578,26 +580,67 @@ convention (`event.name == "gen_ai.evaluation.result"`), shipped over
 already fans the logs pipeline to `otlphttp/vendor`. No DT-specific bizevents API
 and no `bizevents.ingest` token.
 
+### Deploy the bridge as workloads (the operational path — ISI-8235)
+
+The bridge runs as **pods**, not a laptop CLI. One image —
+`ghcr.io/isitobservable/eval-bridge`, built by CI
+([`.github/workflows/build-eval-bridge.yml`](../.github/workflows/build-eval-bridge.yml))
+— runs both paths in-cluster:
+
+```bash
+# ONLINE — Goose (its only route onto the schema) + CrewAI online: every 15 min,
+# pull the Phoenix annotations and emit them as gen_ai.evaluation.result events.
+kubectl apply -f manifests/03-agentevals/eval-bridge-phoenix-cronjob.yaml
+kubectl -n agent-evals create job --from=cronjob/eval-bridge-phoenix eval-bridge-now   # run now
+kubectl -n agent-evals logs -f job/eval-bridge-now
+
+# OFFLINE / CI — the gate Job runs agentevals, reshapes its JSON, and emits the
+# scores ALWAYS (pass or fail) while STILL exiting with the gate code so a
+# pipeline blocks on a sub-threshold run. Fixtures come from a ConfigMap:
+kubectl -n agent-evals create configmap bmad-eval-fixtures \
+  --from-file=eval-sets/bmad-status-page.eval-set.json \
+  --from-file=eval-sets/eval_config.yaml \
+  --from-file=traces/bmad-status-page.trace.json
+kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
+kubectl -n agent-evals logs -f job/agentevals-ci-gate
+```
+
+**See the events land with no vendor backend** — deploy the optional debug sink
+and point the workloads' `OTEL_EXPORTER_OTLP_ENDPOINT` at it:
+
+```bash
+kubectl apply -f manifests/03-agentevals/eval-logs-debug-sink.yaml
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://eval-logs-debug-sink.agent-evals.svc.cluster.local:4318
+kubectl -n agent-evals logs deploy/eval-logs-debug-sink -c collector | grep -A2 gen_ai.evaluation
+kubectl -n agent-evals logs deploy/eval-logs-debug-sink -c file-tail   # the file exporter
+```
+
+### Local / `--dry-run` dev (the same scripts, on a laptop)
+
 ```bash
 pip install -r tools/eval-to-otel-logs/requirements.txt
 # point at the gateway collector's OTLP endpoint; /v1/logs is appended automatically
 export OTEL_EXPORTER_OTLP_ENDPOINT="http://otel-gateway-collector.observability.svc.cluster.local:4318"
 ```
 
-**From the agentevals offline gate** — feed the `results.json` you produced with
-`agentevals run … --output json results.json` in Step 3c:
+**From the agentevals offline gate** — reshape the `results.json` you produced
+with `agentevals run … --output json > results.json` in Step 3c, then emit (the
+gate Job's `run-gate-and-emit.sh` does both steps for you):
 
 ```bash
-python3 tools/eval-to-otel-logs/emit_evals.py results.json          # emit
-python3 tools/eval-to-otel-logs/emit_evals.py results.json --dry-run # print, don't send
+python3 tools/eval-to-otel-logs/agentevals_to_results.py results.json \
+  --service-name bmad-crew --crew crewai-bmad --eval-set bmad-status-page > bridge.json
+python3 tools/eval-to-otel-logs/emit_evals.py bridge.json            # emit
+python3 tools/eval-to-otel-logs/emit_evals.py bridge.json --dry-run  # print, don't send
 ```
 
-**From Phoenix online annotations** — pull the span annotations first, then emit
-the same way:
+**From Phoenix online annotations** — `phoenix_pull.py` reads the annotations
+over REST and emits them itself (it *is* the online emitter):
 
 ```bash
-python3 tools/eval-to-otel-logs/phoenix_pull.py > results.json   # read Phoenix annotations → results shape
-python3 tools/eval-to-otel-logs/emit_evals.py results.json
+export PHOENIX_ENDPOINT="http://phoenix.agent-evals.svc.cluster.local:6006"
+python3 tools/eval-to-otel-logs/phoenix_pull.py                  # pull + emit
+python3 tools/eval-to-otel-logs/phoenix_pull.py --dry-run        # print, don't send
 ```
 
 Each emitted log event carries `gen_ai.evaluation.name`, `score.value`,

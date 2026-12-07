@@ -23,6 +23,47 @@ spans — **no DT-specific bizevents API and no `bizevents.ingest` token**.
 > `/api/v2/bizevents/ingest`. That was vendor-specific. Emitting OTel log events
 > keeps the bridge portable: any OTLP logs backend can consume them.
 
+## Run it in-cluster — the two workloads (ISI-8235)
+
+The bridge runs as **pods**, not a laptop CLI. One image —
+`ghcr.io/isitobservable/eval-bridge` (built by CI:
+[`.github/workflows/build-eval-bridge.yml`](../../.github/workflows/build-eval-bridge.yml))
+— runs **both** paths:
+
+| Workload | Manifest | What it does |
+|----------|----------|--------------|
+| **Phoenix-pull CronJob** (online) | [`eval-bridge-phoenix-cronjob.yaml`](../../manifests/03-agentevals/eval-bridge-phoenix-cronjob.yaml) | every 15 min, `phoenix_pull.py` reads the eval annotations and emits them — Goose's only route onto the schema, plus CrewAI online |
+| **Gate Job** (offline / CI) | [`ci-eval-job.yaml`](../../manifests/03-agentevals/ci-eval-job.yaml) | `run-gate-and-emit.sh`: run the agentevals gate → reshape its JSON → emit the scores **always (pass or fail)** → exit with the gate code so a pipeline still blocks |
+
+```bash
+# Build locally (CI does this on merge — see the workflow):
+docker build -t ghcr.io/isitobservable/eval-bridge:latest tools/eval-to-otel-logs
+docker push ghcr.io/isitobservable/eval-bridge:latest
+
+# Online path — schedule the Phoenix-pull:
+kubectl apply -f manifests/03-agentevals/eval-bridge-phoenix-cronjob.yaml
+kubectl -n agent-evals create job --from=cronjob/eval-bridge-phoenix eval-bridge-now
+kubectl -n agent-evals logs -f job/eval-bridge-now
+
+# Offline path — the gate Job (fixtures from a ConfigMap, see ci-eval-job.yaml):
+kubectl apply -f manifests/03-agentevals/ci-eval-job.yaml
+kubectl -n agent-evals logs -f job/agentevals-ci-gate
+```
+
+Both default `OTEL_EXPORTER_OTLP_ENDPOINT` to the gateway collector. To **see the
+events land with no vendor backend**, deploy the optional debug sink and point
+the workloads at it:
+
+```bash
+kubectl apply -f manifests/03-agentevals/eval-logs-debug-sink.yaml
+#   OTEL_EXPORTER_OTLP_ENDPOINT=http://eval-logs-debug-sink.agent-evals.svc.cluster.local:4318
+kubectl -n agent-evals logs deploy/eval-logs-debug-sink -c collector | grep -A2 gen_ai.evaluation
+kubectl -n agent-evals logs deploy/eval-logs-debug-sink -c file-tail   # the file exporter
+```
+
+The CLI usage below is the **local / `--dry-run` dev** path — the same scripts
+the image runs, handy for iterating on a laptop before the workloads pick them up.
+
 ## Field mapping
 
 | eval result        | log-event attribute                |
@@ -45,9 +86,13 @@ resource attribute), `dt.eval.run_id` → `gen_ai.evaluation.run_id`, and
 
 ## Input shape
 
-A results document is one run object or `{ "runs": [ ... ] }`. This is the shape
-produced by `agentevals run ... --output json` (CrewAI only — see the scope note
-below):
+`emit_evals.py` consumes a *bridge* document — one run object or
+`{ "runs": [ ... ] }`. This is **not** the agentevals-native output: `agentevals
+run … --output json` prints `{ "traces": [ { "metrics": [...] } ] }` to stdout,
+which [`agentevals_to_results.py`](agentevals_to_results.py) reshapes into the
+shape below (injecting the `service.name` / `crew` the native output lacks). The
+gate Job's [`run-gate-and-emit.sh`](run-gate-and-emit.sh) does that reshape for
+you; this is the shape it feeds the emitter (CrewAI only — see the scope note):
 
 ```json
 {
@@ -119,11 +164,12 @@ python3 emit_evals.py results.json             # emit
 python3 emit_evals.py results.json --dry-run   # print, don't send
 ```
 
-Wire it into CI so every eval run shows up in Grail:
+Wire it into CI so every eval run shows up in Grail (this is exactly what the
+gate Job's [`run-gate-and-emit.sh`](run-gate-and-emit.sh) does in-cluster):
 
 ```bash
 agentevals run trace.json --eval-set eval-sets/bmad-status-page.eval-set.json --output json \
-  | ... reshape to the results doc ... \
+  | python3 agentevals_to_results.py - --service-name bmad-crew --crew crewai-bmad \
   | python3 emit_evals.py /dev/stdin
 ```
 
