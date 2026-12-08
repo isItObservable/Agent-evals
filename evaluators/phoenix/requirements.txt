@@ -12,3 +12,4 @@ arize-phoenix-client
 arize-phoenix-evals>=2.0.0
 openai
 pandas
+httpx          # explicit: we build a long-timeout httpx.Client for the slow Phoenix REST calls

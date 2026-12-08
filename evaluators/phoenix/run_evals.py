@@ -14,6 +14,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 
 import pandas as pd
+import httpx
 from phoenix.client import Client
 from phoenix.evals import LLM, create_classifier, evaluate_dataframe
 import json
@@ -29,6 +30,10 @@ JUDGE_MODEL = os.getenv("JUDGE_MODEL", "qwen3.6")
 JUDGE_BASE_URL = os.getenv("OPENAI_BASE_URL")
 JUDGE_API_KEY = os.getenv("OPENAI_API_KEY", "ollama")
 MAX_CHARS = int(os.getenv("MAX_CHARS", "6000"))  # keep judge prompts bounded
+# Phoenix's span/annotation REST calls are multi-second on a large span table;
+# the httpx default (~5s read) makes the sync annotation write and the dedupe
+# lookup ReadTimeout. Give the client a generous timeout.
+HTTP_TIMEOUT = float(os.getenv("PHOENIX_HTTP_TIMEOUT", "120"))
 
 
 def _to_text(val) -> str:
@@ -125,7 +130,10 @@ def _field(cell, key):
 def main() -> int:
     print(f"[phoenix-evals] Phoenix={PHOENIX_ENDPOINT} project={PHOENIX_PROJECT} "
           f"judge={JUDGE_MODEL} @ {JUDGE_BASE_URL} lookback={LOOKBACK_MINUTES}m", flush=True)
-    client = Client(base_url=PHOENIX_ENDPOINT)
+    # A custom http_client must carry base_url itself — the Client's own
+    # base_url is not applied to a supplied client.
+    client = Client(base_url=PHOENIX_ENDPOINT, http_client=httpx.Client(
+        base_url=PHOENIX_ENDPOINT, timeout=HTTP_TIMEOUT))
     start = datetime.now(timezone.utc) - timedelta(minutes=LOOKBACK_MINUTES)
     spans = _get_spans(client, start)
     if spans is None or spans.empty:
