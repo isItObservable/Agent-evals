@@ -16,7 +16,7 @@ alongside agent runtime telemetry, for both BMAD crews in this episode
 - KPIs: overall pass rate, total evaluations, failed evaluations, avg quality score
 - Pass rate by crew; avg score by evaluator
 - Pass rate over time by evaluator (the regression view) and by crew
-- Tool-trajectory score by role/agent (analyst, pm, architect, developer, qa)
+- Tool-call accuracy by role (`service.name`) — per-crew service breakdown
 - Evaluator × crew matrix; recent runs; worst failures
 
 **Runtime correlation** (read from the crews' OpenInference/`gen_ai` spans):
@@ -32,8 +32,22 @@ The dashboard does **not** invent a metric schema. It reads the vendor-neutral
 `event.name == "gen_ai.evaluation.result"` carrying `gen_ai.evaluation.name`,
 `gen_ai.evaluation.score.value`, `gen_ai.evaluation.score.label`,
 `service.name` (resource attr — joins evals ↔ runtime spans),
-`gen_ai.evaluation.run_id`, etc. Every eval tile queries `fetch logs | filter
+`gen_ai.trace.id`, etc. Every eval tile queries `fetch logs | filter
 event.name == "gen_ai.evaluation.result"`.
+
+**Pass convention.** `gen_ai.evaluation.score.label` is **per-evaluator**
+(`complete`/`factual`/`correct` on pass; `incomplete`/`hallucinated`/`incorrect`
+on fail) — there is no literal `"pass"` label. Tiles therefore treat
+`gen_ai.evaluation.score.value == 1` as a pass (the value is a clean binary:
+1 = pass, 0 = fail across all evaluators). The emitted evaluator set is
+`goal_completion`, `tool_call_accuracy`, `hallucination` — the **Crew** and
+**Evaluator** variable defaults match those live values.
+
+> Emission gaps (current): the bridge does **not** populate
+> `gen_ai.evaluation.run_id` or `gen_ai.agent.name` on eval events. Until it
+> does, the "recent runs" tile groups by `gen_ai.trace.id` (one trace ≈ one run)
+> and the per-role tile breaks down by `service.name`. Add those attributes in
+> `../tools/eval-to-otel-logs` to restore run-id / per-agent granularity.
 
 agentevals and Phoenix don't forward scores to Grail on their own, so
 [`../tools/eval-to-otel-logs`](../tools/eval-to-otel-logs/) bridges the gap: it
