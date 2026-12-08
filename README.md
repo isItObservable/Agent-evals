@@ -268,27 +268,6 @@ Four things trip up almost everyone wiring agent evaluation to OpenTelemetry. Th
 The Agent-Evaluation dashboard ships as `dtctl`-deployable YAML in [`dashboards/`](dashboards/) and is **Step 5** of the tutorial — it shows eval outcomes (pass rate, per-role trajectory scores, regressions, evaluator × crew matrix) next to runtime correlation (latency p95, invocation throughput, token totals), filtered by **Crew** and **Evaluator**. Deploy and tour it in [`docs/TUTORIAL.md` §5](docs/TUTORIAL.md#5-deploy-the-dashboards); the eval-data contract and DQL lessons live in [`dashboards/README.md`](dashboards/README.md).
 
 
-## Repository layout
-
-```
-.
-├── README.md                 ← you are here
-├── manifests/
-│   ├── 00-namespace/         ← agent-evals namespace
-│   ├── 01-phoenix/           ← Arize Phoenix (optional online-eval backend)
-│   ├── 02-collector/         ← OTel Collector gateway with trace fan-out
-│   ├── 03-agentevals/        ← agentevals live receiver + UI, and the offline CI-gate Job
-│   └── 04-crews/             ← how to deploy the Goose + CrewAI BMAD crews
-├── eval-sets/                ← golden eval sets (ADK format) + eval_config.yaml (+ llm-judge variant)
-├── evaluators/               ← the 3 evaluations: Phoenix LLM-judge rubrics + runner, cross-product mapping
-├── traces/                   ← recorded crew traces (CI fixtures)
-├── tools/eval-to-otel-logs/  ← re-emit eval scores as OTel log events (OTLP/HTTP)
-├── dashboards/               ← Dynatrace Agent-Evaluation dashboard (dtctl YAML + builder)
-├── docs/                     ← cluster prereqs + full tutorial
-└── .github/workflows/        ← agentevals CI gate
-```
-
-
 ## Resources
 
 - [agentevals (agentevals-dev / aevals.ai)](https://github.com/agentevals-dev/agentevals) — the OTel-native trace-scoring tool
