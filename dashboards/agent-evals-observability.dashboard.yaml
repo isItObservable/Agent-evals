@@ -123,7 +123,7 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | summarize Failed = countIf(gen_ai.evaluation.score.label != "pass")
+        | summarize Failed = countIf(gen_ai.evaluation.score.value != 1)
 
         | fields Failed'
       querySettings:
@@ -153,7 +153,7 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == "pass")
+        | summarize total = count(), passed = countIf(gen_ai.evaluation.score.value == 1)
 
         | fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)
 
@@ -255,7 +255,7 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | summarize AvgScore = avg(gen_ai.evaluation.score.value), Total = count(), Passed = countIf(gen_ai.evaluation.score.label == "pass"), Failures = countIf(gen_ai.evaluation.score.label != "pass"), by: {Crew = gen_ai.crew, Evaluator = gen_ai.evaluation.name}
+        | summarize AvgScore = avg(gen_ai.evaluation.score.value), Total = count(), Passed = countIf(gen_ai.evaluation.score.value == 1), Failures = countIf(gen_ai.evaluation.score.value != 1), by: {Crew = gen_ai.crew, Evaluator = gen_ai.evaluation.name}
 
         | fieldsAdd PassRate = if(Total > 0, (toDouble(Passed) * 100.0) / toDouble(Total), else: 0.0)
 
@@ -306,7 +306,7 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == "pass"), by: {gen_ai.crew}
+        | summarize total = count(), passed = countIf(gen_ai.evaluation.score.value == 1), by: {gen_ai.crew}
 
         | fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)
 
@@ -326,7 +326,7 @@ content:
         autoSelectVisualization: false
         chartSettings:
           legend:
-            position: hidden
+            hidden: true
         coloring:
           colorRules:
           - colorMode: color-palette
@@ -356,7 +356,7 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == "pass", 1.0, else: 0.0)), by: {gen_ai.crew}'
+        | makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.value == 1, 1.0, else: 0.0)), by: {gen_ai.crew}'
       querySettings:
         defaultSamplingRatio: 10
         defaultScanLimitGbytes: 500
@@ -406,7 +406,7 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == "pass", 1.0, else: 0.0)), by: {gen_ai.evaluation.name}'
+        | makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.value == 1, 1.0, else: 0.0)), by: {gen_ai.evaluation.name}'
       querySettings:
         defaultSamplingRatio: 10
         defaultScanLimitGbytes: 500
@@ -456,9 +456,9 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | filter isNotNull(gen_ai.evaluation.run_id)
+        | filter isNotNull(gen_ai.trace.id)
 
-        | summarize Crew = takeAny(gen_ai.crew), Evals = count(), Passed = countIf(gen_ai.evaluation.score.label == "pass"), AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = gen_ai.evaluation.run_id}
+        | summarize Crew = takeAny(gen_ai.crew), Evals = count(), Passed = countIf(gen_ai.evaluation.score.value == 1), AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = gen_ai.trace.id}
 
         | fieldsAdd PassRate = if(Evals > 0, (toDouble(Passed) * 100.0) / toDouble(Evals), else: 0.0)
 
@@ -629,7 +629,7 @@ content:
         autoSelectVisualization: false
         chartSettings:
           legend:
-            position: hidden
+            hidden: true
         coloring:
           colorRules:
           - colorMode: color-palette
@@ -660,11 +660,11 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | filter gen_ai.evaluation.name == "tool_trajectory"
+        | filter gen_ai.evaluation.name == "tool_call_accuracy"
 
-        | filter isNotNull(gen_ai.agent.name)
+        | filter isNotNull(service.name)
 
-        | summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {gen_ai.agent.name, gen_ai.crew}
+        | summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {service.name, gen_ai.crew}
 
         | sort AvgScore asc'
       querySettings:
@@ -673,14 +673,14 @@ content:
         enableSampling: false
         maxResultMegaBytes: 100
         maxResultRecords: 1000
-      title: Tool-trajectory score by role (agent)
+      title: Tool-call accuracy by role (service)
       type: data
       visualization: categoricalBarChart
       visualizationSettings:
         autoSelectVisualization: false
         chartSettings:
           legend:
-            position: hidden
+            hidden: true
         coloring:
           colorRules:
           - colorMode: color-palette
@@ -700,7 +700,7 @@ content:
 
         | filter in(gen_ai.evaluation.name, array($Evaluator))
 
-        | filter gen_ai.evaluation.score.label != "pass"
+        | filter gen_ai.evaluation.score.value != 1
 
         | fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, gen_ai.evaluation.run_id
 
@@ -723,7 +723,7 @@ content:
   variables:
   - defaultValue:
     - crewai-bmad
-    - goose-bmad
+    - goose
     editable: true
     input: 'fetch logs
 
@@ -736,13 +736,13 @@ content:
       | expand crews'
     key: Crew
     multiple: true
+    name: Crew
     type: query
-    version: 2
+    version: 3
     visible: true
   - defaultValue:
-    - tool_trajectory
-    - response_match
-    - correctness
+    - goal_completion
+    - tool_call_accuracy
     - hallucination
     editable: true
     input: 'fetch logs
@@ -756,7 +756,8 @@ content:
       | expand evaluators'
     key: Evaluator
     multiple: true
+    name: Evaluator
     type: query
-    version: 2
+    version: 3
     visible: true
-  version: 21
+  version: 22

@@ -28,8 +28,8 @@ EBASE = (
     '| filter in(gen_ai.crew, array($Crew))\n'
     '| filter in(gen_ai.evaluation.name, array($Evaluator))\n'
 )
-ALL_CREWS = ["crewai-bmad", "goose-bmad"]
-ALL_EVALUATORS = ["tool_trajectory", "response_match", "correctness", "hallucination"]
+ALL_CREWS = ["crewai-bmad", "goose"]
+ALL_EVALUATORS = ["goal_completion", "tool_call_accuracy", "hallucination"]
 # runtime spans for the crews (service.name -> crew)
 RBASE = (
     'fetch spans\n'
@@ -100,7 +100,7 @@ place("banner", md(
 
 # ---- KPI row ----
 place("kpi-passrate", data("Overall pass rate",
-    EBASE + '| summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == "pass")\n'
+    EBASE + '| summarize total = count(), passed = countIf(gen_ai.evaluation.score.value == 1)\n'
             '| fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)\n'
             '| fields PassRate',
     "singleValue", single("Pass rate", "PassRate", pct=True)), 0, 2, 6, 4)
@@ -108,7 +108,7 @@ place("kpi-total", data("Evaluations",
     EBASE + '| summarize Evaluations = count()\n| fields Evaluations',
     "singleValue", single("Evaluations", "Evaluations")), 6, 2, 6, 4)
 place("kpi-failed", data("Failed evaluations",
-    EBASE + '| summarize Failed = countIf(gen_ai.evaluation.score.label != "pass")\n| fields Failed',
+    EBASE + '| summarize Failed = countIf(gen_ai.evaluation.score.value != 1)\n| fields Failed',
     "singleValue", single("Failed", "Failed")), 12, 2, 6, 4)
 place("kpi-score", data("Avg quality score",
     EBASE + '| summarize AvgScore = avg(gen_ai.evaluation.score.value)\n| fields AvgScore',
@@ -117,7 +117,7 @@ place("kpi-score", data("Avg quality score",
 # ---- eval outcomes ----
 place("sec-evals", md("## Eval outcomes — per crew, per evaluator, per role"), 0, 6, 24, 1)
 place("passrate-crew", data("Pass rate by crew",
-    EBASE + '| summarize total = count(), passed = countIf(gen_ai.evaluation.score.label == "pass"), by: {gen_ai.crew}\n'
+    EBASE + '| summarize total = count(), passed = countIf(gen_ai.evaluation.score.value == 1), by: {gen_ai.crew}\n'
             '| fieldsAdd PassRate = if(total > 0, (toDouble(passed) * 100.0) / toDouble(total), else: 0.0)\n'
             '| fields gen_ai.crew, PassRate\n| sort PassRate desc',
     "categoricalBarChart", catbar("PassRate", "gen_ai.crew")), 0, 7, 12, 7)
@@ -126,20 +126,20 @@ place("score-evaluator", data("Avg score by evaluator",
     "categoricalBarChart", catbar(None, "gen_ai.evaluation.name")), 12, 7, 12, 7)
 
 place("passrate-trend-eval", data("Pass rate over time — by evaluator (regression view)",
-    EBASE + '| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == "pass", 1.0, else: 0.0)), by: {gen_ai.evaluation.name}',
+    EBASE + '| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.value == 1, 1.0, else: 0.0)), by: {gen_ai.evaluation.name}',
     "lineChart", line(["PassRate"], "gen_ai.evaluation.name")), 0, 14, 12, 7)
 place("passrate-trend-crew", data("Pass rate over time — by crew",
-    EBASE + '| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.label == "pass", 1.0, else: 0.0)), by: {gen_ai.crew}',
+    EBASE + '| makeTimeseries PassRate = avg(if(gen_ai.evaluation.score.value == 1, 1.0, else: 0.0)), by: {gen_ai.crew}',
     "lineChart", line(["PassRate"], "gen_ai.crew")), 12, 14, 12, 7)
 
-place("trajectory-role", data("Tool-trajectory score by role (agent)",
-    EBASE + '| filter gen_ai.evaluation.name == "tool_trajectory"\n| filter isNotNull(gen_ai.agent.name)\n'
-            '| summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {gen_ai.agent.name, gen_ai.crew}\n| sort AvgScore asc',
+place("trajectory-role", data("Tool-call accuracy by role (service)",
+    EBASE + '| filter gen_ai.evaluation.name == "tool_call_accuracy"\n| filter isNotNull(service.name)\n'
+            '| summarize AvgScore = avg(gen_ai.evaluation.score.value), by: {service.name, gen_ai.crew}\n| sort AvgScore asc',
     "categoricalBarChart", catbar(None, "gen_ai.crew")), 0, 21, 12, 7)
 place("matrix", data("Evaluator × crew matrix",
     EBASE + '| summarize AvgScore = avg(gen_ai.evaluation.score.value), Total = count(), '
-            'Passed = countIf(gen_ai.evaluation.score.label == "pass"), '
-            'Failures = countIf(gen_ai.evaluation.score.label != "pass"), '
+            'Passed = countIf(gen_ai.evaluation.score.value == 1), '
+            'Failures = countIf(gen_ai.evaluation.score.value != 1), '
             'by: {Crew = gen_ai.crew, Evaluator = gen_ai.evaluation.name}\n'
             '| fieldsAdd PassRate = if(Total > 0, (toDouble(Passed) * 100.0) / toDouble(Total), else: 0.0)\n'
             '| fields Crew, Evaluator, AvgScore, PassRate, Failures, Total\n| sort Failures desc',
@@ -171,15 +171,15 @@ place("rt-out-tokens", data("Output tokens",
 # ---- runs & triage ----
 place("sec-runs", md("## Runs & failure triage"), 0, 36, 24, 1)
 place("recent-runs", data("Recent eval runs",
-    EBASE + '| filter isNotNull(gen_ai.evaluation.run_id)\n'
+    EBASE + '| filter isNotNull(gen_ai.trace.id)\n'
             '| summarize Crew = takeAny(gen_ai.crew), Evals = count(), '
-            'Passed = countIf(gen_ai.evaluation.score.label == "pass"), '
-            'AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = gen_ai.evaluation.run_id}\n'
+            'Passed = countIf(gen_ai.evaluation.score.value == 1), '
+            'AvgScore = avg(gen_ai.evaluation.score.value), LastSeen = takeMax(timestamp), by: {RunId = gen_ai.trace.id}\n'
             '| fieldsAdd PassRate = if(Evals > 0, (toDouble(Passed) * 100.0) / toDouble(Evals), else: 0.0)\n'
             '| fields RunId, Crew, Evals, PassRate, AvgScore, LastSeen\n| sort LastSeen desc\n| limit 25',
     "table", {"autoSelectVisualization": False, "table": {"rowDensity": "comfortable"}}), 0, 37, 12, 8)
 place("worst-failures", data("Worst failures (newest first)",
-    EBASE + '| filter gen_ai.evaluation.score.label != "pass"\n'
+    EBASE + '| filter gen_ai.evaluation.score.value != 1\n'
             '| fields timestamp, gen_ai.crew, gen_ai.evaluation.name, gen_ai.agent.name, gen_ai.evaluation.score.value, gen_ai.evaluation.run_id\n'
             '| sort timestamp desc\n| limit 50',
     "table", {"autoSelectVisualization": False, "table": {"rowDensity": "comfortable"}}), 12, 37, 12, 8)
