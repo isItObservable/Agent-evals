@@ -104,13 +104,19 @@ EVAL_TYPE_BY_NAME = {
 }
 
 
+# Phoenix's span_annotations GET is multi-second on a large span table; 30s
+# ReadTimeouts and crashes the run once the query actually hits annotations
+# (rather than 404-ing instantly on the old comma-joined id form).
+HTTP_TIMEOUT = float(os.getenv("PHOENIX_HTTP_TIMEOUT", "120"))
+
+
 def _get(url):
     """GET url -> (status, parsed-json-or-text). Never raises on 4xx."""
     import json
 
     req = urllib.request.Request(url, headers={"Accept": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
+        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT) as resp:
             return resp.status, json.loads(resp.read().decode())
     except urllib.error.HTTPError as e:
         raw = e.read().decode(errors="replace")
@@ -193,8 +199,11 @@ def crew_for(service_name, override):
     return service_name
 
 
-def pull_annotations(base, project, span_ids, batch=100):
-    """GET span_annotations for hex span ids, batched. 404/empty -> no rows."""
+def pull_annotations(base, project, span_ids, batch=25):
+    """GET span_annotations for hex span ids, batched. 404/empty -> no rows.
+
+    batch is kept small (25): the annotations endpoint is slow on a large span
+    table, and a 100-id query can exceed even a 120s timeout."""
     pquoted = urllib.parse.quote(project, safe="")
     out = []
     for i in range(0, len(span_ids), batch):
