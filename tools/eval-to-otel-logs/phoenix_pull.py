@@ -29,10 +29,13 @@ PHOENIX REST CONTRACT (verified live on Phoenix 20.19 / API v1)
                       "context": {"trace_id": <hex>, "span_id": <hex>},
                       "name":..., "start_time":..., "attributes": {...} }],
             "next_cursor": <str|null>}            (newest-first; paginate on cursor)
-    GET /v1/projects/{project}/span_annotations?span_ids=<id,id,...>
+    GET /v1/projects/{project}/span_annotations?span_ids=<id>&span_ids=<id>...
         -> {"data":[{ "name":"hallucination", "annotator_kind":"LLM",
                       "result": {"label":..,"score":..,"explanation":..},
                       "span_id": <hex>, ... }], "next_cursor": <str|null>}
+        NB: span_ids must be *repeated* query params, one per id. A single
+        comma-joined value ("span_ids=a,b") is read as one id "a,b" that matches
+        no span -> HTTP 404. (verified live on 20.19)
 
 SPAN-ID FORM — the thing the plan said to "nail at impl" (verified live):
     span_annotations wants the **OpenTelemetry hex span id** (`context.span_id`,
@@ -198,10 +201,12 @@ def pull_annotations(base, project, span_ids, batch=100):
         chunk = span_ids[i : i + batch]
         cursor = None
         while True:
-            q = {"span_ids": ",".join(chunk), "limit": 1000}
+            # span_ids must be REPEATED params (?span_ids=a&span_ids=b), not a
+            # comma-joined value — Phoenix 20.19 reads "a,b" as one id -> 404.
+            q = {"span_ids": chunk, "limit": 1000}
             if cursor:
                 q["cursor"] = cursor
-            url = f"{base}/v1/projects/{pquoted}/span_annotations?" + urllib.parse.urlencode(q)
+            url = f"{base}/v1/projects/{pquoted}/span_annotations?" + urllib.parse.urlencode(q, doseq=True)
             status, body = _get(url)
             if status == 404:
                 break  # none of this chunk's spans exist (wrong id form / not ingested)
