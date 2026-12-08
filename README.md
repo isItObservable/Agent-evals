@@ -1,5 +1,7 @@
 # Is it Observable
 
+<p align="center"><img src="/image/logo.png" width="40%" alt="Is It Observable Logo" /></p>
+
 [![Watch the episode](https://img.shields.io/badge/YouTube-Is%20It%20Observable-red?logo=youtube)](https://www.youtube.com/@Isitobservable)
 [![agentevals](https://img.shields.io/badge/agentevals-0.9.12-7c3aed)](https://github.com/agentevals-dev/agentevals)
 [![BMAD](https://img.shields.io/badge/Method-BMAD-0ea5e9)](https://github.com/bmad-code-org/BMAD-METHOD)
@@ -82,6 +84,8 @@ Create a Dynatrace token for the operator with the following scope:
 * Write configuration
 * PaaS integration - installer download
 
+<p align="center"><img src="/image/operator_token.png" width="40%" alt="operator token" /></p>
+
 Save the value of the token. We will use it later to store it in a k8S secret.
 ```shell
 export DT_API_TOKEN=<YOUR TOKEN VALUE>
@@ -94,6 +98,8 @@ Create a Dynatrace token the Collector and the bridge use to push telemetry and 
 * Ingest OpenTelemetry traces (`openTelemetryTrace.ingest`)
 * Ingest events (`events.ingest` / bizevents) — *optional*, only if you add the OpenPipeline rule that reclassifies the eval log event into a bizevent for Dynatrace's built-in AI-Evaluations app
 * Read metrics
+
+<p align="center"><img src="/image/data_ingest_token.png" width="40%" alt="data token" /></p>
 
 Save the value of the token. We will use it later to store it in a k8S secret.
 ```shell
@@ -266,6 +272,8 @@ Four things trip up almost everyone wiring agent evaluation to OpenTelemetry. Th
 ## Observability / Dashboards
 
 The Agent-Evaluation dashboard ships as `dtctl`-deployable YAML in [`dashboards/`](dashboards/) and is **Step 5** of the tutorial — it shows eval outcomes (pass rate, per-role trajectory scores, regressions, evaluator × crew matrix) next to runtime correlation (latency p95, invocation throughput, token totals), filtered by **Crew** and **Evaluator**. Deploy and tour it in [`docs/TUTORIAL.md` §5](docs/TUTORIAL.md#5-deploy-the-dashboards); the eval-data contract and DQL lessons live in [`dashboards/README.md`](dashboards/README.md).
+
+<p align="center"><img src="/image/agent-evals-dashboard.png" width="90%" alt="Agent-Evaluation dashboard (placeholder — to be swapped for the eval dashboard screenshot)" /></p>
 
 
 ## Resources
