@@ -163,8 +163,11 @@ def main() -> int:
             print(f"[phoenix-evals] {name}: judge returned no usable results "
                   f"({len(rows)} rows failed).")
             continue
+        # sync=True: persist synchronously and wait for the insert. The default
+        # (async) enqueues the POST and returns immediately, so a short-lived
+        # one-shot Job can exit before Phoenix flushes — the verdicts never land.
         client.spans.log_span_annotations_dataframe(
-            dataframe=ok, annotation_name=name, annotator_kind="LLM"
+            dataframe=ok, annotation_name=name, annotator_kind="LLM", sync=True
         )
         print(f"[phoenix-evals] {name}: logged {len(ok)}/{len(rows)} "
               f"({ok['label'].value_counts().to_dict()})", flush=True)
