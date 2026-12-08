@@ -268,16 +268,6 @@ Four things trip up almost everyone wiring agent evaluation to OpenTelemetry. Th
 The Agent-Evaluation dashboard ships as `dtctl`-deployable YAML in [`dashboards/`](dashboards/) and is **Step 5** of the tutorial — it shows eval outcomes (pass rate, per-role trajectory scores, regressions, evaluator × crew matrix) next to runtime correlation (latency p95, invocation throughput, token totals), filtered by **Crew** and **Evaluator**. Deploy and tour it in [`docs/TUTORIAL.md` §5](docs/TUTORIAL.md#5-deploy-the-dashboards); the eval-data contract and DQL lessons live in [`dashboards/README.md`](dashboards/README.md).
 
 
-## Why two projects are named "agentevals" (a teaching moment)
-
-There are two unrelated projects named *agentevals*:
-
-- **`agentevals-dev/agentevals`** (aevals.ai, Apache-2.0) — the **OpenTelemetry-native, trace-scoring** tool. It reads OTel traces and scores them. **This is what this tutorial uses.**
-- **`langchain-ai/agentevals`** (MIT) — an in-code trajectory-evaluator library with **no OTel**. Great for unit-style tests inside LangChain apps, but it is not a telemetry tool.
-
-We use the OTel-native one everywhere.
-
-
 ## Repository layout
 
 ```
