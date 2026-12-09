@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# eval-bridge — one image, both eval-score bridge paths in-cluster (ISI-8235).
+# eval-bridge — one image, both eval-score bridge paths in-cluster.
 #
 #   ghcr.io/isitobservable/eval-bridge
 #

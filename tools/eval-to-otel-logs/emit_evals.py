@@ -31,7 +31,7 @@ rule that reclassifies this log event into a bizevent if you want that app too.)
 
 This offline emitter feeds from **agentevals** JSON (CrewAI only). Goose is
 online-only (it has no offline eval format); its eval scores reach Grail via the
-online Phoenix path — see ISI-8169 / TUTORIAL §6.
+online Phoenix path — see TUTORIAL §6.
 
 FIELD MAPPING (eval result -> gen_ai.evaluation.result log event)
     (log event name)      -> event.name = "gen_ai.evaluation.result"

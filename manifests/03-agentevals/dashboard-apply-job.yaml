@@ -1,6 +1,6 @@
 # -----------------------------------------------------------------------------
 # Deploy the Agent-Evaluation dashboard as a workload (replaces the manual
-# `dtctl apply` from a laptop) — ISI-8235 scope item 6.
+# `dtctl apply` from a laptop).
 #
 # A dashboard is tenant CONFIGURATION, not telemetry, so — unlike the eval log
 # events, which ride the OTLP collector with no vendor token — this Job must call
@@ -49,7 +49,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: apply
-          # one image, every path (ISI-8235); built by .github/workflows/build-eval-bridge.yml
+          # one image, every path; built by .github/workflows/build-eval-bridge.yml
           image: ghcr.io/isitobservable/eval-bridge:latest
           imagePullPolicy: Always
           workingDir: /app

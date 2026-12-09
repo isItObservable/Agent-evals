@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# eval-bridge — ONLINE path CronJob (ISI-8235).
+# eval-bridge — ONLINE path CronJob.
 #
 # Every 15 minutes, pull the eval verdicts the Phoenix evaluators wrote back as
 # span annotations (manifests/01-phoenix/phoenix-evaluators.yaml) and re-emit

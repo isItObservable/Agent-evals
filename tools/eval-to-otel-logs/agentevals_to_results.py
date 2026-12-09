@@ -10,7 +10,7 @@ which prints its result document to **stdout**. That native document is NOT the
 shape emit_evals.py consumes — and, critically, it carries no `service.name`
 (the resource attribute the bridge uses to join each eval score back to the
 crew's runtime spans) and no logical `crew` label. This reshaper bridges the two
-so the gate Job can emit its own scores in-cluster (ISI-8235) instead of the
+so the gate Job can emit its own scores in-cluster instead of the
 agentevals JSON being printed to a pod log and dropped.
 
 AGENTEVALS NATIVE OUTPUT (verified live, agentevals-cli 0.9.12)

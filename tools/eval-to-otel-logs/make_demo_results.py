@@ -14,7 +14,7 @@ emit_evals.py to publish the scores as gen_ai.evaluation.result OTel log events.
 
 Scope note: this offline emitter feeds from **agentevals** JSON, which the
 CrewAI BMAD crew produces. Goose has no offline eval format (online-only), so
-its eval scores reach Grail via the online Phoenix path (ISI-8169 / TUTORIAL
+its eval scores reach Grail via the online Phoenix path (TUTORIAL
 §6), not through this fixture. The dashboard's per-crew tiles fill with Goose
 once that online path is wired.
 """

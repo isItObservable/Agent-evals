@@ -1,6 +1,6 @@
 name: build-eval-bridge
 
-# Build and push the eval-bridge image (ISI-8235). This is what "operationalize
+# Build and push the eval-bridge image. This is what "operationalize
 # the bridge as k8s workloads instead of a laptop CLI" needs: CI builds the
 # image, the cluster runs it (Phoenix-pull CronJob + offline gate Job).
 #

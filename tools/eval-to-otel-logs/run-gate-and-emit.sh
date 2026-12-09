@@ -1,7 +1,6 @@
 #!/bin/sh
 # -----------------------------------------------------------------------------
-# run-gate-and-emit.sh — the offline/CI gate entrypoint for the eval-bridge image
-# (ISI-8235).
+# run-gate-and-emit.sh — the offline/CI gate entrypoint for the eval-bridge image.
 #
 # Before this, `agentevals run … --output json` printed its result document to
 # the pod's stdout and it was dropped — nothing captured it for the emitter. This
