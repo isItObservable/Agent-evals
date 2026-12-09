@@ -130,7 +130,7 @@ kubectl get nodes      # wait until every node is Ready
 
 ## Architecture
 
-Both crews emit OpenTelemetry directly. The gateway Collector holds the Dynatrace ingest token (so the crews never do), normalizes OpenInference → `gen_ai.*`, and **fans traces out** to Dynatrace *and* the evaluation backends. Evaluation scores are then bridged back into Grail as `gen_ai.evaluation.result` **OTel log events** by two in-cluster bridge workloads (a Phoenix-pull CronJob and the offline gate Job — ISI-8235), so **system health** and **decision quality** sit in one place.
+Both crews emit OpenTelemetry directly. The gateway Collector holds the Dynatrace ingest token (so the crews never do), normalizes OpenInference → `gen_ai.*`, and **fans traces out** to Dynatrace *and* the evaluation backends. Evaluation scores are then bridged back into Grail as `gen_ai.evaluation.result` **OTel log events** by two in-cluster bridge workloads (a Phoenix-pull CronJob and the offline gate Job), so **system health** and **decision quality** sit in one place.
 
 ```mermaid
 flowchart LR
@@ -174,7 +174,7 @@ flowchart LR
     cron -- "gen_ai.evaluation.result<br/>OTLP/HTTP logs" --> gw
 ```
 
-> The eval-score bridge runs as **pods**, not a laptop CLI (ISI-8235): the
+> The eval-score bridge runs as **pods**, not a laptop CLI: the
 > **offline gate Job** (`eval-bridge` image, `run-gate-and-emit.sh`) runs the
 > agentevals gate and emits its own scores — pass *or* fail — then exits with the
 > gate code so a pipeline still blocks; the **Phoenix-pull CronJob** re-emits the

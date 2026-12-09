@@ -14,7 +14,7 @@ annotations** — which, like agentevals JSON, do not auto-push to any backend.
 This tool closes that gap for the online path. It READS the eval verdicts back
 out of Phoenix over the **Phoenix REST API** (not `px.Client` — the REST surface
 is the stable, dependency-light contract) and re-emits each annotation through
-**the same ISI-8168 emitter** (`emit_evals.emit_otlp`) as the *same*
+**the same emitter** (`emit_evals.emit_otlp`) as the *same*
 `gen_ai.evaluation.result` OTel log event CrewAI produces offline. That is how
 Goose joins CrewAI on one eval schema in Grail.
 
@@ -67,7 +67,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
-# Reuse the ISI-8168 emitter verbatim: same OTLP/HTTP logs transport, same
+# Reuse the emitter verbatim: same OTLP/HTTP logs transport, same
 # one-LoggerProvider-per-service.name, same gen_ai.evaluation.result event.
 from emit_evals import (
     EVENT_NAME,

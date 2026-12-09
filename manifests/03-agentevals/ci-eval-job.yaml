@@ -1,12 +1,12 @@
 # -----------------------------------------------------------------------------
 # Offline / CI evaluation gate — the PRIMARY agentevals pattern, now emitting its
-# OWN scores in-cluster (ISI-8235).
+# OWN scores in-cluster.
 #
 # Scores a *recorded* crew trace against a golden eval set with NO agent re-run
 # and NO token burn. The pod exits non-zero if the trajectory / response score
 # falls below threshold, so it can gate a pipeline.
 #
-# WHAT CHANGED (ISI-8235): previously this Job ran `agentevals run … --output
+# WHAT CHANGED: previously this Job ran `agentevals run … --output
 # json` and the result document went to the pod's stdout and was DROPPED. Now it
 # runs the eval-bridge image's `run-gate-and-emit.sh`, which:
 #   1. runs the same agentevals gate (captures its JSON, preserves its exit code),

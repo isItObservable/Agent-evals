@@ -580,7 +580,7 @@ convention (`event.name == "gen_ai.evaluation.result"`), shipped over
 already fans the logs pipeline to `otlphttp/vendor`. No DT-specific bizevents API
 and no `bizevents.ingest` token.
 
-### Deploy the bridge as workloads (the operational path — ISI-8235)
+### Deploy the bridge as workloads (the operational path)
 
 The bridge runs as **pods**, not a laptop CLI. One image —
 `ghcr.io/isitobservable/eval-bridge`, built by CI

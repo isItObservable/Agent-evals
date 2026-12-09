@@ -23,7 +23,7 @@ spans — **no DT-specific bizevents API and no `bizevents.ingest` token**.
 > `/api/v2/bizevents/ingest`. That was vendor-specific. Emitting OTel log events
 > keeps the bridge portable: any OTLP logs backend can consume them.
 
-## Run it in-cluster — the workloads (ISI-8235)
+## Run it in-cluster — the workloads
 
 The bridge runs as **pods**, not a laptop CLI. One image —
 `ghcr.io/isitobservable/eval-bridge` (built by CI:
@@ -122,7 +122,7 @@ you; this is the shape it feeds the emitter (CrewAI only — see the scope note)
 
 **Scope:** this is the *offline* emitter, fed from agentevals JSON (the CrewAI
 BMAD crew produces it). **Goose has no offline eval format (online-only)**, so
-its eval scores reach Grail via the online Phoenix path — see ISI-8169 /
+its eval scores reach Grail via the online Phoenix path — see
 `docs/TUTORIAL.md` §6, not this tool.
 
 ## Deploy in-cluster (the workloads — start here)

@@ -1,5 +1,5 @@
 # -----------------------------------------------------------------------------
-# eval-logs-debug-sink — OPTIONAL in-cluster verification sink (ISI-8235).
+# eval-logs-debug-sink — OPTIONAL in-cluster verification sink.
 #
 # A minimal OTel Collector that receives OTLP logs and writes them to BOTH the
 # `debug` exporter (visible via `kubectl logs`) and a `file` exporter (a JSON
